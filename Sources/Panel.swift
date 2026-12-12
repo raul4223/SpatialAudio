@@ -1,0 +1,72 @@
+import SwiftUI
+
+struct Panel: View {
+    static let size = CGSize(width: 308, height: 368)
+    @ObservedObject var model: Model
+
+    private var status: String {
+        if model.busy { return "Ligando…" }
+        if !model.active { return "Desligado" }
+        return model.waiting ? "Aguardando áudio" : "Em reprodução"
+    }
+
+    private var hint: String {
+        if let note = model.notice { return note }
+        if model.busy { return "Permita a captura do áudio do sistema se o macOS solicitar." }
+        if !model.output.available { return "Use uma saída estéreo de 44,1 ou 48 kHz." }
+        if !model.active { return "Depois de ligar, ative o Áudio Espacial no menu dos AirPods." }
+        if model.waiting { return "Reproduza uma música ou vídeo. Se já estiver tocando, confira as permissões." }
+        return "No menu dos AirPods, escolha Fixo ou Cabeça Rastreada para o SpatialAudio."
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("SpatialAudio").font(.headline)
+                Spacer()
+                if model.active && !model.waiting {
+                    Image(systemName: "waveform").foregroundStyle(.tint)
+                }
+                Text(status).font(.subheadline).foregroundStyle(.secondary)
+            }.frame(height: 20)
+            Artwork(active: model.active, level: model.level).frame(height: 170)
+            Text(model.output.name)
+                .font(.system(size: 15, weight: .semibold))
+                .lineLimit(1).truncationMode(.middle).help(model.output.name)
+            Text(model.output.available ? "Estéreo · \(model.output.rate == 48000 ? "48" : "44,1") kHz" : "Saída incompatível")
+                .font(.subheadline).foregroundStyle(.secondary).padding(.top, 2)
+            Button(action: model.toggle) {
+                Label(model.busy ? "Ligando…" : model.active ? "Desligar" : "Ligar", systemImage: "power")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 24)
+            }
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
+            .disabled(model.busy || (!model.output.available && !model.active))
+            .padding(.top, 12)
+            Text(hint).font(.subheadline).multilineTextAlignment(.center)
+                .foregroundStyle(model.notice == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                .lineLimit(3).minimumScaleFactor(0.90)
+                .frame(maxWidth: .infinity, minHeight: 44)
+            Spacer(minLength: 0)
+            Divider()
+            HStack {
+                let needsPermission = model.notice != nil || model.waiting
+                Button(needsPermission ? "Permissões…" : "Ajustes de Som…") {
+                    let target = needsPermission ? "com.apple.preference.security?Privacy_ScreenCapture" :
+                        "com.apple.Sound-Settings.extension"
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:\(target)")!)
+                }
+                Spacer()
+                #if UPDATES
+                UpdatesMenu()
+                Spacer()
+                #endif
+                Button("Sair") { NSApp.terminate(nil) }.keyboardShortcut("q")
+            }
+            .buttonStyle(.borderless).padding(.top, 10)
+        }
+        .padding(.horizontal, 16).padding(.top, 15).padding(.bottom, 13)
+        .frame(width: Self.size.width, height: Self.size.height)
+    }
+}

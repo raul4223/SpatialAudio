@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key><string>SpatialAudio</string>
+    <key>CFBundleDisplayName</key><string>SpatialAudio</string>
+    <key>CFBundleIconFile</key><string>SpatialAudio</string>
+    <key>CFBundleIdentifier</key><string>br.raul.SpatialAudio</string>
+    <key>CFBundleExecutable</key><string>SpatialAudio</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.6.0</string>
+    <key>CFBundleVersion</key><string>11</string>
+    <key>LSMinimumSystemVersion</key><string>27.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>O SpatialAudio usa o áudio dos apps para criar som espacial nos fones em tempo real. Nenhuma gravação é salva ou enviada.</string>
+</dict>
+</plist>

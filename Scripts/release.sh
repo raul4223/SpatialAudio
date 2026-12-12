@@ -1,0 +1,28 @@
+#!/bin/bash
+# Produce a signed Sparkle feed and a downloadable .app. Never publishes.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ $(uname -m) == arm64 ]] || { echo 'Build the arm64 release on Apple Silicon.' >&2; exit 1; }
+version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
+account=$(plutil -extract CFBundleIdentifier raw Info.plist)
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+./test.sh
+./build.sh --updates
+source Scripts/sparkle.sh
+app=.build/SpatialAudio.app
+publicKey=$(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist")
+[[ "$("$sparkle/bin/generate_keys" --account "$account" -p)" == "$publicKey" ]] || {
+    echo 'A chave local não corresponde à chave pública do app.' >&2
+    exit 1
+}
+out=$(mktemp -d "$PWD/.build/release-$version.XXXXXX")
+name="SpatialAudio-$version-arm64.zip"
+ditto -c -k --keepParent --norsrc --noextattr --noacl "$app" "$out/$name"
+repo=https://github.com/raul4223/SpatialAudio
+"$sparkle/bin/generate_appcast" --account "$account" --maximum-deltas 0 \
+    --download-url-prefix "$repo/releases/download/v$version/" \
+    --link "$repo/releases/tag/v$version" "$out"
+grep -Fq "sparkle:edSignature=" "$out/appcast.xml"
+grep -Fq "$repo/releases/download/v$version/$name" "$out/appcast.xml"
+(cd "$out" && shasum -a 256 "$name" > SHA256SUMS)
+echo "$out"
