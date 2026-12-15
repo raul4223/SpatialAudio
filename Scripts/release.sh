@@ -1,5 +1,5 @@
 #!/bin/bash
-# Produce a signed Sparkle feed and a downloadable .app. Never publishes.
+# Produce a signed Sparkle feed and a drag-to-install DMG. Never publishes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(uname -m) == arm64 ]] || { echo 'Build the arm64 release on Apple Silicon.' >&2; exit 1; }
@@ -24,5 +24,7 @@ repo=https://github.com/raul4223/SpatialAudio
     --link "$repo/releases/tag/v$version" "$out"
 grep -Fq "sparkle:edSignature=" "$out/appcast.xml"
 grep -Fq "$repo/releases/download/v$version/$name" "$out/appcast.xml"
-(cd "$out" && shasum -a 256 "$name" > SHA256SUMS)
+# Keep the DMG out of generate_appcast so Sparkle always selects the ZIP.
+Scripts/dmg.sh "$out/$name"
+(cd "$out" && shasum -a 256 "$name" "${name%.zip}.dmg" > SHA256SUMS)
 echo "$out"

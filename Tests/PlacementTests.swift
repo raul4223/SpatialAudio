@@ -22,5 +22,34 @@ import Foundation
             }
         }
         print("PASS: \(count) menu placements")
+        let size = WidgetLayout.standard
+        let left = CGRect(x: -1920, y: -144, width: 1920, height: 1056)
+        let screens = [display, left]
+        func widget(_ point: CGPoint?, on displays: [CGRect]) -> CGRect {
+            Placement.widget(origin: point, screens: displays, size: size)!
+        }
+        let start = widget(nil, on: screens)
+        precondition(start.size == size && display.contains(start))
+        precondition(Placement.widget(origin: nil, screens: [], size: size) == nil)
+        let moved = CGPoint(x: -1220, y: 45)
+        precondition(widget(moved, on: screens).origin == moved)
+        precondition(widget(moved, on: [display]) == start)
+        precondition(left.contains(widget(CGPoint(x: -220, y: -180), on: screens)))
+        precondition(display.contains(widget(CGPoint(x: -70, y: 930), on: screens)))
+        precondition(display.contains(widget(CGPoint(x: 1480, y: 60), on: screens)))
+        for small in [WidgetLayout.minimum, WidgetLayout.compact] {
+            precondition(small.width == small.height && WidgetLayout.isCompact(small) && WidgetLayout.iconOnly(small))
+        }
+        precondition(!WidgetLayout.isCompact(WidgetLayout.standard))
+        precondition(WidgetLayout.isCompact(CGSize(width: 374, height: 120)))
+        precondition(!WidgetLayout.iconOnly(CGSize(width: 210, height: 142)))
+        for value in [CGSize.zero, WidgetLayout.minimum, CGSize(width: 198, height: 149),
+                      CGSize(width: 2000, height: 1250)] {
+            let fitted = Placement.widget(origin: moved, screens: [display], size: value)!
+            precondition(display.contains(fitted))
+            precondition(fitted.width >= WidgetLayout.minimum.width && fitted.height >= WidgetLayout.minimum.height)
+            if value.width == 198 { precondition(fitted.size == value) }
+        }
+        print("PASS: widget placement, missing display, edges and overlapping screens")
     }
 }

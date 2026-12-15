@@ -29,14 +29,21 @@ func checkOutput(_ model: Model, seconds: Int = 30) {
 
 func preview(_ model: Model) {
     let dark = CommandLine.arguments.contains("--dark")
-    let view = NSHostingView(rootView: Panel(model: model)
+    let widget = CommandLine.arguments.contains("--widget")
+    let settings = DisplaySettings()
+    let widgetSize = CommandLine.arguments.contains("--minimum") ? WidgetLayout.minimum :
+        CommandLine.arguments.contains("--compact") ? WidgetLayout.compact : WidgetLayout.standard
+    let size = widget ? widgetSize : Panel.size
+    let content = widget ? AnyView(DesktopWidget(model: model, settings: settings, openPanel: {}))
+                         : AnyView(Panel(model: model, settings: settings))
+    let view = NSHostingView(rootView: content
         .background(Color(nsColor: .windowBackgroundColor))
         .environment(\.colorScheme, dark ? .dark : .light))
     view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-    let window = NSWindow(contentRect: CGRect(origin: .zero, size: Panel.size), styleMask: [.borderless], backing: .buffered, defer: false)
+    let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
     window.appearance = view.appearance
     window.contentView = view
-    view.frame.size = Panel.size
+    view.frame.size = size
     view.layoutSubtreeIfNeeded()
     if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
         view.cacheDisplay(in: view.bounds, to: rep)

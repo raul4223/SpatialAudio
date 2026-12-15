@@ -10,13 +10,19 @@ final class StatusPanel: NSPanel {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSStatusItemExpandedInterfaceDelegate {
     private let model = Model()
     private var item: NSStatusItem!
-    private var subscription: AnyCancellable?
+    private let checking = CommandLine.arguments.contains("--check-panel")
+    private lazy var preferences = checking ? UserDefaults(suiteName: "br.raul.SpatialAudio.check")! : .standard
+    private lazy var settings = DisplaySettings(defaults: preferences)
+    private var subscriptions = Set<AnyCancellable>()
+    private lazy var widget = WidgetWindow(model: model, settings: settings) { [weak self] in
+        self?.show(fromWidget: true)
+    }
     private var dismissing = false
     private var pendingShow: DispatchWorkItem?
     private var lastAnchor: CGRect = .zero
     private var outsideClick: Any?
     private var localClick: Any?
-    private lazy var host = NSHostingView(rootView: Panel(model: model))
+    private lazy var host = NSHostingView(rootView: Panel(model: model, settings: settings))
     private lazy var panel: StatusPanel = {
         let window = StatusPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                  backing: .buffered, defer: false)
@@ -45,31 +51,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
             return
         }
         #if UPDATES
-        if !CommandLine.arguments.contains("--check-panel") { Updates.shared.start() }
+        if !checking { Updates.shared.start() }
         #endif
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        guard let button = item.button else { return }
         item.expandedInterfaceDelegate = self
-        let symbol = NSImage(systemSymbolName: "person.spatialaudio.fill", accessibilityDescription: "SpatialAudio")
-        button.image = symbol?.withSymbolConfiguration(.init(pointSize: 15, weight: .regular)) ?? symbol
-        subscription = model.$active.sink { [weak button] active in
-            button?.toolTip = active ? "SpatialAudio ligado" : "SpatialAudio desligado"
-            button?.contentTintColor = active ? .controlAccentColor : nil
+        if checking {
+            item.autosaveName = "SpatialAudioCheck"
+            settings.mode = .both
+            settings.widgetOrigin = nil
+            settings.widgetSize = WidgetLayout.standard
         }
+        model.$active.removeDuplicates().sink { [weak self] active in
+            guard let button = self?.item.button else { return }
+            Self.configure(button, active: active)
+        }.store(in: &subscriptions)
+        settings.$mode.removeDuplicates().sink { [weak self] mode in
+            self?.apply(mode)
+        }.store(in: &subscriptions)
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(dismiss), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(dismiss),
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            self.show()
-            if CommandLine.arguments.contains("--check-panel") {
+            if self.checking || self.settings.mode == .menu { self.show() }
+            if self.checking {
                 DispatchQueue.main.async { self.checkPanel() }
                 return
             }
             if CommandLine.arguments.contains("--check-apple") { checkOutput(self.model) }
             if CommandLine.arguments.contains("--check-short") { checkOutput(self.model, seconds: 4) }
         }
+    }
+
+    private static func configure(_ button: NSStatusBarButton, active: Bool) {
+        // AppKit chooses the foreground against the current menu bar, including selection.
+        let symbol = NSImage(systemSymbolName: "person.spatialaudio.fill", accessibilityDescription: "SpatialAudio")
+        let image = symbol?.withSymbolConfiguration(.init(pointSize: 15, weight: active ? .bold : .regular))
+        image?.isTemplate = true
+        button.image = image
+        button.toolTip = active ? "SpatialAudio ligado" : "SpatialAudio desligado"
+        button.setAccessibilityValue(active ? "Ligado" : "Desligado")
+    }
+
+    private func apply(_ mode: DisplayMode) {
+        if mode.showsWidget && !widget.isVisible {
+            widget.restorePosition()
+            widget.orderFront(nil)
+        }
+        if !mode.showsMenu && item.isVisible { dismiss() }
+        item.isVisible = mode.showsMenu
+        if !mode.showsWidget { widget.orderOut(nil) }
+    }
+
+    @objc private func screensChanged() {
+        dismiss()
+        if settings.mode.showsWidget { widget.restorePosition() }
     }
 
     func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
@@ -94,26 +131,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         if let localClick { NSEvent.removeMonitor(localClick); self.localClick = nil }
     }
 
-    private func show() {
-        guard let button = item.button, let source = button.window else { return }
+    private func show(fromWidget: Bool = false) {
+        guard let button = item.button else { return }
+        let useWidget = fromWidget || !item.isVisible
+        let source = useWidget ? widget : button.window
         let pointer = NSEvent.mouseLocation
         let clicked = item.expandedInterfaceSession != nil
         let cursorScreen = NSScreen.screens.first { $0.frame.contains(pointer) }
-        guard let screen = (clicked ? cursorScreen : nil) ?? source.screen ?? NSScreen.main else { return }
+        guard let screen = (clicked ? cursorScreen : nil) ?? source?.screen ?? NSScreen.main else { return }
         // The status item can initially be a remote view with a zero-height frame.
         // In that case constrain the panel to the menu bar on the chosen display.
         let barHeight = max(NSStatusBar.system.thickness, screen.safeAreaInsets.top)
         let nearBar = screen.frame.maxY - pointer.y <= barHeight + 4
         let x = clicked && nearBar ? pointer.x : screen.visibleFrame.maxX - Panel.size.width / 2 - 6
         let fallback = CGRect(x: x - 19, y: screen.frame.maxY - barHeight, width: 38, height: barHeight)
-        let anchor = Placement.isReady(source.frame, on: screen.frame) ? source.frame : fallback
+        let anchor: CGRect
+        if useWidget {
+            let rect = widget.frame
+            let below = rect.minY - screen.visibleFrame.minY >= Panel.size.height + 4
+            anchor = CGRect(x: rect.minX, y: below ? rect.minY : rect.maxY + Panel.size.height + 8,
+                            width: rect.width, height: 1)
+        } else if let frame = source?.frame, Placement.isReady(frame, on: screen.frame) {
+            anchor = frame
+        } else {
+            anchor = fallback
+        }
         lastAnchor = anchor
         let window = panel
         let frame = Placement.frame(button: anchor, visible: screen.visibleFrame, size: Panel.size)
         window.setFrame(frame, display: true)
         host.frame = CGRect(origin: .zero, size: frame.size)
         window.makeKeyAndOrderFront(nil)
-        button.highlight(true)
+        if !useWidget { button.highlight(true) }
         if anchor == fallback { alignWhenReady(on: screen) }
         guard outsideClick == nil else { return }
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
@@ -168,9 +217,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         show()
         let reopened = panel.isVisible && panel.frame == rect
         print("closed=\(closed) reopened=\(reopened) frame=\(panel.frame)")
-        print(valid && closed && reopened && !model.active ? "PASS: visible, dismissed, reopened" : "FAIL: panel")
+        let modesValid = checkModes(button)
+        print(valid && closed && reopened && modesValid && !model.active ? "PASS: panel, modes, widget, icon" : "FAIL: panel or modes")
         dismiss()
         NSApp.terminate(nil)
+    }
+
+    private func checkModes(_ button: NSStatusBarButton) -> Bool {
+        Self.configure(button, active: true)
+        let icon = button.image?.isTemplate == true && button.contentTintColor == nil
+        Self.configure(button, active: false)
+        let both = item.isVisible && widget.isVisible && widget.level.rawValue < NSWindow.Level.normal.rawValue
+        settings.mode = .desktop
+        let desktop = !item.isVisible && !panel.isVisible && widget.isVisible
+        let top = widget.frame.maxY
+        widget.resizeWidget(to: WidgetLayout.minimum)
+        let minimum = widget.frame.size == WidgetLayout.minimum && widget.frame.maxY == top
+        widget.resizeWidget(to: WidgetLayout.standard)
+        let expanded = widget.frame.size == WidgetLayout.standard && widget.frame.maxY == top
+        let custom = CGSize(width: 158, height: 141)
+        widget.resizeWidget(to: custom)
+        let moved = widget.frame.origin.applying(CGAffineTransform(translationX: -12, y: -16))
+        widget.setFrameOrigin(moved)
+        let saved = DisplaySettings(defaults: preferences)
+        let persisted = saved.mode == .desktop && saved.widgetOrigin == moved && saved.widgetSize == custom
+        show(fromWidget: true)
+        let accessible = panel.isVisible && panel.screen?.visibleFrame.contains(panel.frame) == true
+        dismiss()
+        settings.mode = .menu
+        let menu = item.isVisible && !widget.isVisible
+        settings.mode = .both
+        let restored = item.isVisible && widget.isVisible && widget.frame == CGRect(origin: moved, size: custom) &&
+            widget.screen?.visibleFrame.contains(widget.frame) == true
+        print("icon=\(icon) both=\(both) desktop=\(desktop) persisted=\(persisted) accessible=\(accessible) menu=\(menu) restored=\(restored)")
+        print("minimum=\(minimum) expanded=\(expanded) size=\(widget.frame.size)")
+        return icon && both && desktop && minimum && expanded && persisted && accessible && menu && restored
     }
 
     func windowDidResignKey(_ notification: Notification) {

@@ -23,6 +23,12 @@ final class Model: ObservableObject {
         clock = timer
     }
 
+    var status: String {
+        if busy { return "Ligando…" }
+        if !active { return "Desligado" }
+        return waiting ? "Aguardando áudio" : "Em reprodução"
+    }
+
     func poll() {
         guard !busy else { return }
         let t = now

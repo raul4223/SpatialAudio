@@ -1,11 +1,11 @@
 <p align="center"><img src="Docs/Icon.png" width="136" alt="Ícone do SpatialAudio"></p>
 <h1 align="center">SpatialAudio</h1>
 <p align="center">Use o controle de Áudio Espacial dos AirPods com músicas e vídeos de outros apps do Mac.</p>
-<p align="center"><a href="https://github.com/raul4223/SpatialAudio/releases/latest"><b>Baixar para Mac</b></a> · <a href="#como-usar">Como usar</a> · <a href="#desenvolvimento">Compilar e personalizar</a> · <a href="LICENSE">Licença MIT</a></p>
+<p align="center"><a href="https://github.com/raul4223/SpatialAudio/releases/latest"><b>Baixar DMG para Mac</b></a> · <a href="#como-usar">Como usar</a> · <a href="#desenvolvimento">Compilar e personalizar</a> · <a href="LICENSE">Licença MIT</a></p>
 
 <p align="center"><img src="Docs/Artwork.png" width="476" alt="Esfera e silhueta nos temas claro e escuro"></p>
 
-O SpatialAudio fica na barra de menus. Ele encaminha a saída estéreo de outros apps para o renderizador de mídia do macOS. Quando o sistema oferece **Transformar em Estéreo Espacial**, você escolhe o efeito no menu dos AirPods. O áudio continua estéreo na entrada do renderizador.
+O SpatialAudio pode ficar na barra de menus, na Mesa ou nos dois lugares. Ele encaminha a saída estéreo de outros apps para o renderizador de mídia do macOS. Quando o sistema oferece **Transformar em Estéreo Espacial**, você escolhe o efeito no menu dos AirPods. O áudio continua estéreo na entrada do renderizador.
 
 ## Requisitos
 
@@ -17,26 +17,46 @@ O recurso depende do Mac, dos fones e do conteúdo. Alguns players usam outra sa
 
 ## Instalação
 
-1. Em [Releases](https://github.com/raul4223/SpatialAudio/releases/latest), baixe o arquivo `SpatialAudio-…-arm64.zip` em **Assets**. O arquivo `SHA256SUMS` permite conferir a integridade com `shasum -a 256 -c SHA256SUMS` na pasta dos dois arquivos.
-2. Descompacte o ZIP, arraste **SpatialAudio.app** para **Aplicativos** e abra essa cópia.
-3. Procure o ícone de uma pessoa com ondas sonoras na barra de menus.
+1. Baixe o arquivo `SpatialAudio-…-arm64.dmg` na [versão mais recente](https://github.com/raul4223/SpatialAudio/releases/latest).
+2. Abra o DMG e arraste **SpatialAudio** para a pasta **Aplicativos** na própria janela.
+3. Aguarde a cópia terminar, ejete o disco **SpatialAudio** e abra o app em **Aplicativos**.
+
+**Já tem o app?** No painel, escolha **Atualizações → Buscar Atualizações…**. O Sparkle baixa o ZIP assinado e pede confirmação antes de instalar. Se preferir atualizar pelo DMG, encerre o app antes de substituir a cópia anterior.
+
+Para conferir o download, execute `shasum -a 256` seguido do caminho do arquivo e compare o resultado com a linha correspondente em `SHA256SUMS` na mesma versão.
 
 **Primeira abertura** — A distribuição atual usa assinatura local ad hoc, sem certificado Developer ID nem notarização da Apple. O macOS pode bloquear o app baixado. Consulte as [orientações de segurança da Apple](https://support.apple.com/pt-br/102445) ou compile o projeto localmente. A assinatura das atualizações é independente da verificação inicial do macOS.
 
 ## Como usar
 
 1. Selecione os AirPods como saída de som do Mac.
-2. No SpatialAudio, clique em **Ligar**. Autorize a captura do áudio do sistema quando solicitado.
+2. No painel, clique em **Ligar**. No widget compacto, use o botão circular de energia. Autorize a captura do áudio do sistema quando solicitado.
 3. Reproduza uma música ou vídeo. Abra o menu dos AirPods **do macOS** e procure **SpatialAudio**. Escolha **Fixo** ou **Cabeça Rastreada** se estiver disponível.
 4. Use **Desligar** ou **Sair** para encerrar o encaminhamento. Fechar o painel mantém a reprodução. O app interrompe a captura quando o Mac repousa ou a saída muda.
 
 O indicador **Em reprodução** confirma a passagem do áudio. Confira o efeito no [menu dos AirPods](https://support.apple.com/pt-br/guide/airpods/dev00eb7e0a3/web). Se a saída estiver incompatível durante uma chamada, experimente selecionar o microfone do Mac no app da chamada.
 
+### Exibição
+
+<p align="center">
+  <img src="Docs/Widget-off.png" width="144" alt="Widget desligado com esfera prateada">
+  &nbsp;&nbsp;
+  <img src="Docs/Widget-on.png" width="144" alt="Widget ligado com esfera verde-menta e silhueta prateada">
+</p>
+
+Clique em **⋯** no painel ou no widget para escolher **Apenas barra de menus**, **Apenas widget na Mesa** ou **Ambos** (padrão). A troca preserva a sessão de áudio. O ícone usa o contraste da barra do macOS e ganha um traço mais forte quando ligado.
+
+- Arraste uma borda ou um canto para redimensionar livremente. Arraste a esfera ou uma área vazia para mover. O app lembra a posição, o tamanho e o modo.
+- Em **⋯ → Tamanho do widget**, escolha **Mínimo** (104 × 104 pontos), **Compacto** (144 × 144) ou **Padrão** (374 × 180). Nos tamanhos menores, passe o ponteiro sobre o widget para revelar **⋯**.
+- Quando o áudio está ligado, a esfera e as ondas ficam em verde-menta e a silhueta prateada ganha um reflexo nas bordas. Ao desligar, o ícone volta a ficar todo prateado.
+- O widget é uma janela do SpatialAudio com Liquid Glass atrás das janelas normais. Ele aparece enquanto o app está aberto. Para consultar as permissões e atualizações, escolha **Abrir painel** no widget ou abra o app de novo pelo Finder.
+- Para mostrar o SpatialAudio após entrar no Mac, marque **Abrir ao iniciar sessão**. O áudio começa desligado.
+
 ## Privacidade e atualizações
 
 Na abertura normal o encaminhamento começa desligado. O app processa o áudio em memória, sem gravar em disco ou enviar para a rede. Não usa o microfone nem sensores de movimento. O [indicador de captura](https://support.apple.com/pt-br/guide/mac-help/mchl50f94f8f/27/mac/27) e as permissões são controlados pelo macOS. Uma nova versão pode exigir novo consentimento.
 
-A versão de Releases usa [Sparkle](https://sparkle-project.org/documentation/) para consultar o GitHub aproximadamente uma vez por dia enquanto o app está aberto. O menu **Atualizações** permite desativar a busca automática ou buscar uma versão manualmente. Quando aparecer **Atualizar**, abra o menu e escolha **Ver nova versão**. A instalação exige sua confirmação e reinicia o app. O feed e os pacotes são assinados com Ed25519.
+A versão de Releases usa [Sparkle](https://sparkle-project.org/documentation/) para consultar o GitHub aproximadamente uma vez por dia enquanto o app está aberto. O menu **Atualizações** permite desativar a busca automática ou buscar uma versão manualmente. Quando aparecer **Atualizar**, abra o menu e escolha **Ver nova versão**. A instalação exige sua confirmação e reinicia o app. O feed e o ZIP de atualização são assinados com Ed25519.
 
 ## Desenvolvimento
 
@@ -55,11 +75,12 @@ Feche outra cópia do app antes de abrir o build local. O build padrão funciona
 | Arquivo | Função |
 | --- | --- |
 | `Sources/Panel.swift`, `Sources/Artwork.swift` | Painel SwiftUI, camadas da esfera e ondas que reagem ao áudio |
+| `Sources/Widget.swift`, `Sources/Display.swift` | Widget da Mesa, modos de exibição e início de sessão |
 | `Tests/Icon.swift`, `Resources/` | Geração do ícone em dez resoluções e imagens usadas pelo app |
 | `Sources/Audio.mm`, `Sources/ApplePlayback.hpp` | [Tap do Core Audio](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) e reprodução por AVSampleBufferAudioRenderer |
 | `Sources/Updates.swift`, `Scripts/` | Busca de atualizações e geração dos arquivos de distribuição |
 
-`./test.sh --probe` também identifica a saída de áudio. `.build/SpatialAudio.app/Contents/MacOS/SpatialAudio --check-panel` testa a abertura e o posicionamento sem capturar som. Os modos de diagnóstico `--check-short` e `--check-apple` iniciam captura real e devem ser usados apenas com autorização do ouvinte.
+`./test.sh --probe` também identifica a saída de áudio. `.build/SpatialAudio.app/Contents/MacOS/SpatialAudio --check-panel` testa o painel, a posição do widget, o ícone e os três modos sem capturar som. Os modos de diagnóstico `--check-short` e `--check-apple` iniciam captura real e devem ser usados apenas com autorização do ouvinte.
 
 Veja [como publicar versões e configurar um canal para seu fork](Docs/Releases.md).
 

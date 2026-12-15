@@ -3,12 +3,7 @@ import SwiftUI
 struct Panel: View {
     static let size = CGSize(width: 308, height: 368)
     @ObservedObject var model: Model
-
-    private var status: String {
-        if model.busy { return "Ligando…" }
-        if !model.active { return "Desligado" }
-        return model.waiting ? "Aguardando áudio" : "Em reprodução"
-    }
+    let settings: DisplaySettings
 
     private var hint: String {
         if let note = model.notice { return note }
@@ -27,7 +22,8 @@ struct Panel: View {
                 if model.active && !model.waiting {
                     Image(systemName: "waveform").foregroundStyle(.tint)
                 }
-                Text(status).font(.subheadline).foregroundStyle(.secondary)
+                Text(model.status).font(.subheadline).foregroundStyle(.secondary)
+                DisplayMenu(settings: settings)
             }.frame(height: 20)
             Artwork(active: model.active, level: model.level).frame(height: 170)
             Text(model.output.name)
@@ -35,15 +31,10 @@ struct Panel: View {
                 .lineLimit(1).truncationMode(.middle).help(model.output.name)
             Text(model.output.available ? "Estéreo · \(model.output.rate == 48000 ? "48" : "44,1") kHz" : "Saída incompatível")
                 .font(.subheadline).foregroundStyle(.secondary).padding(.top, 2)
-            Button(action: model.toggle) {
-                Label(model.busy ? "Ligando…" : model.active ? "Desligar" : "Ligar", systemImage: "power")
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 24)
-            }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
-            .disabled(model.busy || (!model.output.available && !model.active))
-            .padding(.top, 12)
+            PowerButton(model: model)
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .padding(.top, 12)
             Text(hint).font(.subheadline).multilineTextAlignment(.center)
                 .foregroundStyle(model.notice == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                 .lineLimit(3).minimumScaleFactor(0.90)
@@ -68,5 +59,40 @@ struct Panel: View {
         }
         .padding(.horizontal, 16).padding(.top, 15).padding(.bottom, 13)
         .frame(width: Self.size.width, height: Self.size.height)
+    }
+}
+
+struct PowerButton: View {
+    @ObservedObject var model: Model
+    @Environment(\.colorScheme) private var scheme
+    var iconDiameter: CGFloat? = nil
+
+    private var powerColor: Color {
+        guard model.active else { return .primary }
+        return scheme == .dark ? Color(red: 0.38, green: 1, blue: 0.71)
+                               : Color(red: 0, green: 0.37, blue: 0.22)
+    }
+
+    var body: some View {
+        let title = model.busy ? "Ligando…" : model.active ? "Desligar" : "Ligar"
+        Button(action: model.toggle) {
+            if let diameter = iconDiameter {
+                Image(systemName: "power")
+                    .font(.system(size: diameter * 0.43, weight: .semibold))
+                    .foregroundStyle(powerColor)
+                    .frame(width: diameter, height: diameter)
+                    .contentShape(Circle())
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .overlay {
+                        if model.active { Circle().strokeBorder(powerColor.opacity(0.7), lineWidth: 1.5) }
+                    }
+            } else {
+                Label(title, systemImage: "power")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 24)
+            }
+        }
+        .accessibilityLabel(title)
+        .disabled(model.busy || (!model.output.available && !model.active))
     }
 }

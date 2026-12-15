@@ -11,10 +11,10 @@ A compilação comum com `./build.sh` mantém as personalizações locais fora d
 ## Cada versão
 
 1. Atualize `CFBundleShortVersionString` no formato X.Y.Z e aumente o número inteiro `CFBundleVersion`. Confira também o requisito de sistema e as notas de lançamento. Use um checkout limpo no Mac com Apple Silicon.
-2. Rode `Scripts/release.sh`. O script testa o código, compila com `--updates`, verifica a chave e prepara um diretório novo em `.build` com ZIP, `appcast.xml` assinado e `SHA256SUMS`. Confira o caminho impresso ao final.
-3. No diretório gerado, execute `shasum -a 256 -c SHA256SUMS`. Extraia o ZIP em uma pasta vazia e verifique o app com `codesign --verify --deep --strict SpatialAudio.app`. Teste o painel sem captura.
-4. Publique o commit e uma tag `vX.Y.Z`. Crie uma release estável no GitHub com essa tag e os três arquivos juntos. Use o ZIP gerado, sem compactá-lo outra vez. Uma alteração no ZIP ou no feed invalida a assinatura.
-5. Marque a release como a mais recente. Confira o download público dos três arquivos e use **Atualizações → Buscar Atualizações** na cópia instalada. Para validar a migração, teste também a partir da versão publicada anterior com Sparkle.
+2. Ejete qualquer disco SpatialAudio e rode `Scripts/release.sh` em uma sessão gráfica. O Finder precisa de permissão de automação para organizar a janela do DMG. O script testa o código, compila com `--updates`, verifica a chave e prepara um diretório novo em `.build` com DMG, ZIP, `appcast.xml` assinado e `SHA256SUMS`. Confira o caminho impresso ao final.
+3. No diretório gerado, execute `shasum -a 256 -c SHA256SUMS`. Extraia o ZIP em uma pasta vazia e verifique o app com `codesign --verify --deep --strict SpatialAudio.app`. Teste o painel sem captura. Abra o DMG, confira o fundo e o atalho para Aplicativos e verifique o app no volume montado. Ejete o volume.
+4. Publique o commit e uma tag `vX.Y.Z`. Crie uma release estável no GitHub com essa tag e os quatro arquivos juntos. Destaque o DMG para instalação manual. Use o ZIP gerado, sem compactá-lo outra vez. Uma alteração no ZIP ou no feed invalida a assinatura.
+5. Marque a release como a mais recente. Confira o download público dos quatro arquivos e use **Atualizações → Buscar Atualizações** na cópia instalada. Para validar a migração, teste também a partir da versão publicada anterior com Sparkle.
 
 O feed usa a URL estável `releases/latest/download/appcast.xml`. Cada versão aponta para o próprio ZIP em `releases/download/vX.Y.Z/`. Não publique como mais recente uma release sem feed.
 
