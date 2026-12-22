@@ -1,12 +1,20 @@
 #import "Audio.h"
 #import "ApplePlayback.hpp"
 #import <CoreAudio/CoreAudio.h>
+#include <dlfcn.h>
 #include <memory>
 #include <unistd.h>
+#include <vector>
 #import <CoreAudio/AudioHardwareTapping.h>
 #import <CoreAudio/CATapDescription.h>
 
 namespace {
+// The AirPods driver publishes the best spatial stream on the output device.
+// These selectors are not in the SDK. If a macOS version drops them, reading
+// fails and the app captures everything, as it did before.
+constexpr AudioObjectPropertySelector spatialOwnerPID = 'acsc';
+constexpr AudioObjectPropertySelector spatialChannels = 'spnc';
+
 template<class T>
 OSStatus readProperty(AudioObjectID object, AudioObjectPropertySelector selector, T &value,
                       AudioObjectPropertyScope scope = kAudioObjectPropertyScopeGlobal) {
@@ -29,6 +37,25 @@ AudioObjectID ownProcess() {
     UInt32 size = sizeof(object);
     if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &address, sizeof(pid), &pid, &size, &object)) return 0;
     return object;
+}
+
+// Browsers play through a helper process. macOS maps it to the app that owns it.
+pid_t owningApp(pid_t pid) {
+    static auto lookup = reinterpret_cast<pid_t (*)(pid_t)>(
+        dlsym(RTLD_DEFAULT, "responsibility_get_pid_responsible_for_pid"));
+    pid_t owner = lookup ? lookup(pid) : 0;
+    return owner > 0 ? owner : pid;
+}
+
+std::vector<AudioObjectID> audioProcesses() {
+    AudioObjectPropertyAddress address = {kAudioHardwarePropertyProcessObjectList,
+                                           kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+    UInt32 size = 0;
+    if (AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &address, 0, nullptr, &size)) return {};
+    std::vector<AudioObjectID> list(size / sizeof(AudioObjectID));
+    if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &address, 0, nullptr, &size, list.data())) return {};
+    list.resize(size / sizeof(AudioObjectID));
+    return list;
 }
 
 bool stereo(const AudioStreamBasicDescription &fmt) {
@@ -61,6 +88,31 @@ OSStatus nativeCallback(AudioDeviceID, const AudioTimeStamp *, const AudioBuffer
     item->_available = stereo(fmt) && (fmt.mSampleRate == 48000 || fmt.mSampleRate == 44100);
     return item;
 }
+
+- (NSArray<NSNumber *> *)nativeProcesses {
+    UInt32 channels = 0;
+    pid_t owner = 0;
+    if (readProperty(_identifier, spatialChannels, channels) || channels <= 2
+        || readProperty(_identifier, spatialOwnerPID, owner) || owner <= 0 || owner == getpid()) return @[];
+    NSMutableArray *found = [NSMutableArray new];
+    for (auto process : audioProcesses()) {
+        pid_t pid = 0;
+        if (readProperty(process, kAudioProcessPropertyPID, pid) || pid == getpid()) continue;
+        if (owningApp(pid) == owningApp(owner)) [found addObject:@(process)];
+    }
+    return found;
+}
+
++ (BOOL)paused:(NSArray<NSNumber *> *)processes {
+    BOOL found = NO;
+    for (NSNumber *process in processes) {
+        UInt32 running = 0;
+        if (readProperty(process.unsignedIntValue, kAudioProcessPropertyIsRunningOutput, running)) continue;
+        if (running) return NO;
+        found = YES;
+    }
+    return found;
+}
 @end
 
 @implementation SpatialSession {
@@ -70,10 +122,10 @@ OSStatus nativeCallback(AudioDeviceID, const AudioTimeStamp *, const AudioBuffer
     BOOL _started;
 }
 
-- (NSString *)startOn:(SpatialOutput *)output {
+- (NSString *)startOn:(SpatialOutput *)output excluding:(NSArray<NSNumber *> *)processes {
     [self stop];
     @try {
-        NSString *failure = [self prepare:output];
+        NSString *failure = [self prepare:output excluding:processes];
         if (failure) [self stop];
         return failure;
     } @catch (NSException *exception) {
@@ -82,7 +134,7 @@ OSStatus nativeCallback(AudioDeviceID, const AudioTimeStamp *, const AudioBuffer
     }
 }
 
-- (NSString *)prepare:(SpatialOutput *)output {
+- (NSString *)prepare:(SpatialOutput *)output excluding:(NSArray<NSNumber *> *)processes {
     auto device = output.identifier;
     NSString *uid = stringProperty(device, kAudioDevicePropertyDeviceUID);
     if (!output.available || !uid || SpatialOutput.current.identifier != device)
@@ -91,7 +143,7 @@ OSStatus nativeCallback(AudioDeviceID, const AudioTimeStamp *, const AudioBuffer
     if (!_apple->configure(output.rate, uid)) return @"O macOS não aceitou o formato estéreo.";
     auto process = ownProcess();
     if (!process) return @"O Core Audio não identificou o app. Feche e abra novamente.";
-    CATapDescription *tap = [[CATapDescription alloc] initExcludingProcesses:@[@(process)]
+    CATapDescription *tap = [[CATapDescription alloc] initExcludingProcesses:[processes arrayByAddingObject:@(process)]
                                                                andDeviceUID:uid withStream:0];
     tap.name = @"SpatialAudio";
     tap.privateTap = YES;

@@ -7,7 +7,9 @@ final class Model: ObservableObject {
     @Published private(set) var level: Float = 0
     @Published private(set) var notice: String?
     @Published private(set) var waiting = false
+    @Published private(set) var native = false
     private let audio = SpatialSession()
+    private var priority = NativePriority()
     var blocks: UInt32 { audio.cycles }
     private var cycles: UInt32 = 0
     private var lastCycle: TimeInterval = 0
@@ -26,6 +28,7 @@ final class Model: ObservableObject {
     var status: String {
         if busy { return "Ligando…" }
         if !active { return "Desligado" }
+        if native { return "Áudio nativo" }
         return waiting ? "Aguardando áudio" : "Em reprodução"
     }
 
@@ -47,6 +50,7 @@ final class Model: ObservableObject {
             }
         }
         guard active else { return }
+        if updatePriority(t) && !startAudio() { return }
         let count = audio.cycles
         if count != cycles { cycles = count; lastCycle = t }
         if audio.failed || t - lastCycle > 3 {
@@ -69,12 +73,8 @@ final class Model: ObservableObject {
         DispatchQueue.main.async { [self] in
             defer { busy = false }
             output = SpatialOutput.current()
-            if let message = audio.start(on: output) {
-                notice = message
-                return
-            }
-            cycles = 0
-            lastCycle = now
+            _ = updatePriority(now)
+            guard startAudio() else { return }
             lastSignal = now - 3
             waiting = true
             nextCheck = 0
@@ -82,8 +82,33 @@ final class Model: ObservableObject {
         }
     }
 
+    // Native Atmos and multichannel audio always wins over the stereo capture.
+    private func updatePriority(_ t: TimeInterval) -> Bool {
+        let held = priority.processes.map { NSNumber(value: $0) }
+        let playing = output.nativeProcesses().map(\.uint32Value)
+        let changed = priority.update(native: playing, paused: SpatialOutput.paused(held), now: t)
+        let isNative = !priority.processes.isEmpty
+        if native != isNative { native = isNative }
+        return changed
+    }
+
+    // Restarting also drops the queued audio, which would echo over the native output.
+    private func startAudio() -> Bool {
+        let excluded = priority.processes.map { NSNumber(value: $0) }
+        if let message = audio.start(on: output, excluding: excluded) {
+            stop()
+            notice = message
+            return false
+        }
+        cycles = 0
+        lastCycle = now
+        return true
+    }
+
     func stop() {
         audio.stop()
+        priority = NativePriority()
+        native = false
         active = false
         level = 0
         waiting = false

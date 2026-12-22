@@ -11,3 +11,5 @@ if [[ "${1:-}" == "--probe" ]]; then
 fi
 xcrun swiftc Sources/Placement.swift Tests/PlacementTests.swift -o .build/PlacementTests
 .build/PlacementTests
+xcrun swiftc Sources/Priority.swift Tests/PriorityTests.swift -o .build/PriorityTests
+.build/PriorityTests

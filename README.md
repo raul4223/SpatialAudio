@@ -15,6 +15,8 @@ O SpatialAudio pode ficar na barra de menus, na Mesa ou nos dois lugares. Ele en
 
 O recurso depende do Mac, dos fones e do conteúdo. Alguns players usam outra saída e mídias protegidas podem ficar em silêncio. A fila de reprodução de cerca de 200 ms pode afetar a sincronia de vídeos. **Desligar** restaura o som original.
 
+**Dolby Atmos e multicanal nativos têm prioridade.** Quando um app toca áudio com mais de dois canais pelo macOS, como o Apple Music em Dolby Atmos, o SpatialAudio deixa esse app fora da captura e mostra **Áudio nativo**. Quando ele volta a tocar em estéreo, o encaminhamento é retomado em cerca de um segundo. A detecção usa informações que o driver dos AirPods publica no macOS e que não fazem parte do SDK. Players que convertem o som para estéreo por conta própria são tratados como estéreo.
+
 ## Instalação
 
 1. Baixe o arquivo `SpatialAudio-…-arm64.dmg` na [versão mais recente](https://github.com/raul4223/SpatialAudio/releases/latest).
@@ -78,6 +80,7 @@ Feche outra cópia do app antes de abrir o build local. O build padrão funciona
 | `Sources/Widget.swift`, `Sources/Display.swift` | Widget da Mesa, modos de exibição e início de sessão |
 | `Tests/Icon.swift`, `Resources/` | Geração do ícone em dez resoluções e imagens usadas pelo app |
 | `Sources/Audio.mm`, `Sources/ApplePlayback.hpp` | [Tap do Core Audio](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) e reprodução por AVSampleBufferAudioRenderer |
+| `Sources/Priority.swift` | Regra que mantém o áudio multicanal nativo fora da captura |
 | `Sources/Updates.swift`, `Scripts/` | Busca de atualizações e geração dos arquivos de distribuição |
 
 `./test.sh --probe` também identifica a saída de áudio. `.build/SpatialAudio.app/Contents/MacOS/SpatialAudio --check-panel` testa o painel, a posição do widget, o ícone e os três modos sem capturar som. Os modos de diagnóstico `--check-short` e `--check-apple` iniciam captura real e devem ser usados apenas com autorização do ouvinte.

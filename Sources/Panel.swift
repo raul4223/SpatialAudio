@@ -10,6 +10,7 @@ struct Panel: View {
         if model.busy { return "Permita a captura do áudio do sistema se o macOS solicitar." }
         if !model.output.available { return "Use uma saída estéreo de 44,1 ou 48 kHz." }
         if !model.active { return "Depois de ligar, ative o Áudio Espacial no menu dos AirPods." }
+        if model.native { return "Dolby Atmos ou multicanal detectado. O macOS está tocando o áudio nativo." }
         if model.waiting { return "Reproduza uma música ou vídeo. Se já estiver tocando, confira as permissões." }
         return "No menu dos AirPods, escolha Fixo ou Cabeça Rastreada para o SpatialAudio."
     }
@@ -42,7 +43,7 @@ struct Panel: View {
             Spacer(minLength: 0)
             Divider()
             HStack {
-                let needsPermission = model.notice != nil || model.waiting
+                let needsPermission = model.notice != nil || (model.waiting && !model.native)
                 Button(needsPermission ? "Permissões…" : "Ajustes de Som…") {
                     let target = needsPermission ? "com.apple.preference.security?Privacy_ScreenCapture" :
                         "com.apple.Sound-Settings.extension"
