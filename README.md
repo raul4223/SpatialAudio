@@ -10,10 +10,10 @@ O SpatialAudio pode ficar na barra de menus, na Mesa ou nos dois lugares. Ele en
 ## Requisitos
 
 - Mac com Apple Silicon (arm64) e macOS 27 ou posterior.
-- AirPods compatíveis com Áudio Espacial. Testado com AirPods Pro a 48 kHz.
+- AirPods Pro, AirPods Max, AirPods 3 ou posterior, Beats 360, Beats Fit Pro, Beats Studio Pro, Beats Solo 4 ou Powerbeats Pro 2. O botão fica indisponível com outras saídas. Testado com AirPods Pro a 48 kHz.
 - Saída estéreo de 44,1 ou 48 kHz e permissão de captura do áudio do sistema.
 
-O recurso depende do Mac, dos fones e do conteúdo. Alguns players usam outra saída e mídias protegidas podem ficar em silêncio. A fila de reprodução de cerca de 200 ms pode afetar a sincronia de vídeos. **Desligar** restaura o som original.
+O recurso depende do Mac, dos fones e do conteúdo. Alguns players usam outra saída e mídias protegidas podem ficar em silêncio. A fila do app é de cerca de 100 ms e volta a 200 ms se houver uma falha. O renderizador do macOS soma o próprio atraso, o que pode afetar a sincronia de vídeos. **Desligar** restaura o som original.
 
 **Dolby Atmos e multicanal nativos têm prioridade.** Quando um app toca áudio com mais de dois canais pelo macOS, como o Apple Music em Dolby Atmos, o SpatialAudio deixa esse app fora da captura e mostra **Áudio nativo**. Quando ele volta a tocar em estéreo, o encaminhamento é retomado em cerca de um segundo. A detecção usa informações que o driver dos AirPods publica no macOS e que não fazem parte do SDK. Players que convertem o som para estéreo por conta própria são tratados como estéreo.
 
@@ -34,7 +34,7 @@ Para conferir o download, execute `shasum -a 256` seguido do caminho do arquivo 
 1. Selecione os AirPods como saída de som do Mac.
 2. No painel, clique em **Ligar**. No widget compacto, use o botão circular de energia. Autorize a captura do áudio do sistema quando solicitado.
 3. Reproduza uma música ou vídeo. Abra o menu dos AirPods **do macOS** e procure **SpatialAudio**. Escolha **Fixo** ou **Cabeça Rastreada** se estiver disponível.
-4. Use **Desligar** ou **Sair** para encerrar o encaminhamento. Fechar o painel mantém a reprodução. O app interrompe a captura quando o Mac repousa ou a saída muda.
+4. Use **Desligar** ou **Sair** para encerrar o encaminhamento. Fechar o painel mantém a reprodução. O app interrompe a captura quando o Mac repousa ou a saída muda e retoma quando os mesmos fones voltam. Depois de **Desligar**, ele não retoma.
 
 O indicador **Em reprodução** confirma a passagem do áudio. Confira o efeito no [menu dos AirPods](https://support.apple.com/pt-br/guide/airpods/dev00eb7e0a3/web). Se a saída estiver incompatível durante uma chamada, experimente selecionar o microfone do Mac no app da chamada.
 
@@ -46,13 +46,20 @@ O indicador **Em reprodução** confirma a passagem do áudio. Confira o efeito 
   <img src="Docs/Widget-on.png" width="144" alt="Widget ligado com esfera verde-menta e silhueta prateada">
 </p>
 
-Clique em **⋯** no painel ou no widget para escolher **Apenas barra de menus**, **Apenas widget na Mesa** ou **Ambos** (padrão). A troca preserva a sessão de áudio. O ícone usa o contraste da barra do macOS e ganha um traço mais forte quando ligado.
+Clique em **⋯** no painel ou no widget para escolher **Apenas barra de menus**, **Apenas widget na Mesa** ou **Ambos** (padrão). A troca preserva a sessão de áudio. O ícone usa o contraste da barra do macOS. As ondas ficam cheias quando ligado, e um ponto indica pausa ou problema.
 
 - Arraste uma borda ou um canto para redimensionar livremente. Arraste a esfera ou uma área vazia para mover. O app lembra a posição, o tamanho e o modo.
-- Em **⋯ → Tamanho do widget**, escolha **Mínimo** (104 × 104 pontos), **Compacto** (144 × 144) ou **Padrão** (374 × 180). Nos tamanhos menores, passe o ponteiro sobre o widget para revelar **⋯**.
+- Em **⋯ → Tamanho do widget**, escolha **Mínimo** (104 × 104 pontos), **Compacto** (144 × 144) ou **Padrão** (374 × 180). Nos tamanhos menores, passe o ponteiro sobre o widget para revelar **⋯** ou use o botão direito. Um selo ao lado do botão indica pausa, problema ou áudio nativo.
 - Quando o áudio está ligado, a esfera e as ondas ficam em verde-menta e a silhueta prateada ganha um reflexo nas bordas. Ao desligar, o ícone volta a ficar todo prateado.
 - O widget é uma janela do SpatialAudio com Liquid Glass atrás das janelas normais. Ele aparece enquanto o app está aberto. Para consultar as permissões e atualizações, escolha **Abrir painel** no widget ou abra o app de novo pelo Finder.
 - Para mostrar o SpatialAudio após entrar no Mac, marque **Abrir ao iniciar sessão**. O áudio começa desligado.
+- Marque **Ligar ao conectar os fones** para iniciar o áudio automaticamente. A opção vem desmarcada.
+
+### Atalhos
+
+- **⌃⌥⌘S** liga e desliga em qualquer app. Desmarque em **⋯** se houver conflito.
+- **Option-clique** no ícone da barra liga e desliga sem abrir o painel.
+- No app Atalhos ou no Terminal, abra `spatialaudio://toggle`, `spatialaudio://on`, `spatialaudio://off` ou `spatialaudio://open`.
 
 ## Privacidade e atualizações
 
@@ -80,6 +87,10 @@ Feche outra cópia do app antes de abrir o build local. O build padrão funciona
 | `Sources/Widget.swift`, `Sources/Display.swift` | Widget da Mesa, modos de exibição e início de sessão |
 | `Tests/Icon.swift`, `Resources/` | Geração do ícone em dez resoluções e imagens usadas pelo app |
 | `Sources/Audio.mm`, `Sources/ApplePlayback.hpp` | [Tap do Core Audio](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) e reprodução por AVSampleBufferAudioRenderer |
+| `Sources/Model.swift`, `Sources/Recovery.swift` | Estado do app, retomada automática e novas tentativas |
+| `Sources/Headphones.swift` | Fones compatíveis e imagem do modelo, lida do próprio macOS |
+| `Sources/Mark.swift` | Símbolo do app, usado no ícone e na barra de menus |
+| `Resources/en.strings` | Textos em inglês. O português fica no código |
 | `Sources/Priority.swift` | Regra que mantém o áudio multicanal nativo fora da captura |
 | `Sources/Updates.swift`, `Scripts/` | Busca de atualizações e geração dos arquivos de distribuição |
 

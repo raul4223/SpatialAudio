@@ -20,6 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
     private var dismissing = false
     private var pendingShow: DispatchWorkItem?
     private var lastAnchor: CGRect = .zero
+    private var shownPhase: Model.Phase?
+    private lazy var shortcut = Shortcut { [weak self] in self?.model.toggle() }
     private var outsideClick: Any?
     private var localClick: Any?
     private lazy var host = NSHostingView(rootView: Panel(model: model, settings: settings))
@@ -41,7 +43,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         glass.cornerRadius = 24
         host.sizingOptions = []
         glass.contentView = host
-        window.contentView = glass
+        // The glass draws a faint square around itself. Clip it to the rounded
+        // shape, which the window shadow then follows.
+        let clip = NSView()
+        clip.wantsLayer = true
+        clip.layer?.cornerRadius = 24
+        clip.layer?.cornerCurve = .continuous
+        clip.layer?.masksToBounds = true
+        glass.autoresizingMask = [.width, .height]
+        clip.addSubview(glass)
+        window.contentView = clip
         return window
     }()
 
@@ -61,14 +72,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
             settings.widgetOrigin = nil
             settings.widgetSize = WidgetLayout.standard
         }
-        model.$active.removeDuplicates().sink { [weak self] active in
-            guard let button = self?.item.button else { return }
-            Self.configure(button, active: active)
+        // objectWillChange arrives before the new values, so read them on the next turn.
+        model.objectWillChange.receive(on: DispatchQueue.main).prepend(()).sink { [weak self] in
+            guard let self, let button = item.button, model.phase != shownPhase else { return }
+            shownPhase = model.phase
+            Self.configure(button, phase: model.phase, status: model.status)
         }.store(in: &subscriptions)
         settings.$mode.removeDuplicates().sink { [weak self] mode in
             self?.apply(mode)
         }.store(in: &subscriptions)
+        if !checking {
+            settings.$startsOnConnect.removeDuplicates().sink { [weak self] in self?.model.startsOnConnect = $0 }
+                .store(in: &subscriptions)
+            settings.$shortcut.removeDuplicates().sink { [weak self] in self?.shortcut.setEnabled($0) }
+                .store(in: &subscriptions)
+            model.startIfConnected()
+        }
         let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
         center.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(dismiss), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
@@ -84,14 +105,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         }
     }
 
-    private static func configure(_ button: NSStatusBarButton, active: Bool) {
-        // AppKit chooses the foreground against the current menu bar, including selection.
-        let symbol = NSImage(systemSymbolName: "person.spatialaudio.fill", accessibilityDescription: "SpatialAudio")
-        let image = symbol?.withSymbolConfiguration(.init(pointSize: 15, weight: active ? .bold : .regular))
-        image?.isTemplate = true
+    private static func configure(_ button: NSStatusBarButton, phase: Model.Phase, status: String) {
+        let on = [.playing, .waiting, .native].contains(phase)
+        let image = Mark.menuBar(on: on, alert: phase == .problem || phase == .interrupted)
+        image.accessibilityDescription = "SpatialAudio"
         button.image = image
-        button.toolTip = active ? "SpatialAudio ligado" : "SpatialAudio desligado"
-        button.setAccessibilityValue(active ? "Ligado" : "Desligado")
+        button.toolTip = "SpatialAudio · " + status + "\n" + tr("Option-clique para ligar ou desligar")
+        button.setAccessibilityValue(status)
+    }
+
+    // spatialaudio://toggle, on, off and open, for the Shortcuts app and scripts.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme == "spatialaudio" {
+            switch url.host() {
+            case "toggle": model.toggle()
+            case "on": model.turnOn()
+            case "off": model.turnOff()
+            case "open": DispatchQueue.main.async { self.show() }
+            default: break
+            }
+        }
     }
 
     private func apply(_ mode: DisplayMode) {
@@ -110,14 +143,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
     }
 
     func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
-        if panel.isVisible { dismiss() } else { show() }
+        if NSEvent.modifierFlags.contains(.option) {
+            model.toggle()
+            DispatchQueue.main.async { self.dismiss() }
+        } else if panel.isVisible { dismiss() } else { show() }
     }
 
     func statusItemDidEndExpandedInterfaceSession(_ statusItem: NSStatusItem, animated: Bool) {
         dismiss()
     }
 
-    @objc private func sleep() { dismiss(); model.stop() }
+    @objc private func sleep() { dismiss(); model.willSleep() }
+    @objc private func wake() { model.didWake() }
     @objc private func dismiss() {
         guard !dismissing else { return }
         pendingShow?.cancel()
@@ -126,13 +163,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         defer { dismissing = false }
         item.expandedInterfaceSession?.cancel()
         panel.orderOut(nil)
+        model.setVisible(panel, false)
         item.button?.highlight(false)
         if let outsideClick { NSEvent.removeMonitor(outsideClick); self.outsideClick = nil }
         if let localClick { NSEvent.removeMonitor(localClick); self.localClick = nil }
     }
 
     private func show(fromWidget: Bool = false) {
-        guard let button = item.button else { return }
+        guard item != nil, let button = item.button else { return }
         let useWidget = fromWidget || !item.isVisible
         let source = useWidget ? widget : button.window
         let pointer = NSEvent.mouseLocation
@@ -162,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         window.setFrame(frame, display: true)
         host.frame = CGRect(origin: .zero, size: frame.size)
         window.makeKeyAndOrderFront(nil)
+        model.setVisible(window, true)
         if !useWidget { button.highlight(true) }
         if anchor == fallback { alignWhenReady(on: screen) }
         guard outsideClick == nil else { return }
@@ -224,9 +263,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
     }
 
     private func checkModes(_ button: NSStatusBarButton) -> Bool {
-        Self.configure(button, active: true)
+        Self.configure(button, phase: .playing, status: "")
         let icon = button.image?.isTemplate == true && button.contentTintColor == nil
-        Self.configure(button, active: false)
+        Self.configure(button, phase: .off, status: "")
         let both = item.isVisible && widget.isVisible && widget.level.rawValue < NSWindow.Level.normal.rawValue
         settings.mode = .desktop
         let desktop = !item.isVisible && !panel.isVisible && widget.isVisible

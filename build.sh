@@ -13,6 +13,7 @@ mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 plist="$bundle/Contents/Info.plist"
 cp Info.plist "$plist"
 cp Resources/{Front,Overhead,Sides}.webp Resources/Globe.png "$bundle/Contents/Resources/"
+Scripts/strings.sh "$bundle/Contents/Resources"
 cp LICENSE "$bundle/Contents/Resources/SpatialAudio-LICENSE.txt"
 flags=(-swift-version 5 -O)
 if [[ "${1:-}" == --updates ]]; then
@@ -29,12 +30,12 @@ if [[ "${1:-}" == --updates ]]; then
     plutil -insert SUAllowsAutomaticUpdates -bool NO "$plist"
     plutil -insert SUScheduledCheckInterval -integer 86400 "$plist"
 fi
-xcrun swiftc -parse-as-library Tests/Icon.swift -o .build/Icon
+xcrun swiftc -parse-as-library Tests/Icon.swift Sources/Mark.swift -o .build/Icon
 .build/Icon
 iconutil -c icns .build/SpatialAudio.iconset -o "$bundle/Contents/Resources/SpatialAudio.icns"
 xcrun clang++ -std=c++17 -Wall -fobjc-arc -O2 -c Sources/Audio.mm -o .build/Audio.o
 xcrun swiftc "${flags[@]}" -import-objc-header Sources/Audio.h Sources/*.swift .build/Audio.o \
-  -framework AVFoundation -framework CoreMedia -framework CoreAudio -lc++ -o "$bundle/Contents/MacOS/SpatialAudio"
+  -framework AVFoundation -framework CoreMedia -framework CoreAudio -framework Carbon -lc++ -o "$bundle/Contents/MacOS/SpatialAudio"
 codesign --force --sign "${CODE_SIGN_IDENTITY:--}" "$bundle"
 codesign --verify --deep --strict "$bundle"
 echo "$bundle"

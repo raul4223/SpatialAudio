@@ -6,9 +6,9 @@ enum DisplayMode: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .menu: "Apenas barra de menus"
-        case .desktop: "Apenas widget na Mesa"
-        case .both: "Ambos"
+        case .menu: tr("Apenas barra de menus")
+        case .desktop: tr("Apenas widget na Mesa")
+        case .both: tr("Ambos")
         }
     }
 
@@ -21,11 +21,24 @@ final class DisplaySettings: ObservableObject {
     @Published var mode: DisplayMode {
         didSet { defaults.set(mode.rawValue, forKey: "displayMode") }
     }
+    @Published var startsOnConnect: Bool {
+        didSet { defaults.set(startsOnConnect, forKey: "startsOnConnect") }
+    }
+    @Published var shortcut: Bool {
+        didSet { defaults.set(shortcut, forKey: "shortcut") }
+    }
+    // The three first steps stay in the panel until the person closes them.
+    @Published var introduced: Bool {
+        didSet { defaults.set(introduced, forKey: "introduced") }
+    }
     @Published private(set) var loginStatus = SMAppService.mainApp.status
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         mode = defaults.string(forKey: "displayMode").flatMap(DisplayMode.init) ?? .both
+        startsOnConnect = defaults.bool(forKey: "startsOnConnect")
+        shortcut = defaults.object(forKey: "shortcut") as? Bool ?? true
+        introduced = defaults.bool(forKey: "introduced")
     }
 
     var widgetOrigin: CGPoint? {
@@ -68,41 +81,55 @@ final class DisplaySettings: ObservableObject {
     }
 }
 
-struct DisplayMenu: View {
+// The ⋯ button and the widget's secondary click share these items.
+struct DisplayMenuItems: View {
     @ObservedObject var settings: DisplaySettings
     var openPanel: (() -> Void)? = nil
     var resize: ((CGSize) -> Void)? = nil
 
     var body: some View {
-        Menu {
-            if let openPanel {
-                Button("Abrir painel", action: openPanel)
-                if let resize {
-                    Menu("Tamanho do widget") {
-                        Button("Mínimo") { resize(WidgetLayout.minimum) }
-                        Button("Compacto") { resize(WidgetLayout.compact) }
-                        Button("Padrão") { resize(WidgetLayout.standard) }
-                    }
+        if let openPanel {
+            Button(tr("Abrir painel"), action: openPanel)
+            if let resize {
+                Menu(tr("Tamanho do widget")) {
+                    Button(tr("Mínimo")) { resize(WidgetLayout.minimum) }
+                    Button(tr("Compacto")) { resize(WidgetLayout.compact) }
+                    Button(tr("Padrão")) { resize(WidgetLayout.standard) }
                 }
-                Divider()
             }
-            Picker("Exibição", selection: $settings.mode) {
-                ForEach(DisplayMode.allCases, id: \.self) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }.pickerStyle(.inline)
             Divider()
-            if settings.loginStatus == .requiresApproval {
-                Button("Permitir início nos Ajustes…", action: settings.toggleLogin)
-            } else {
-                Toggle("Abrir ao iniciar sessão", isOn: Binding(
-                    get: { settings.loginStatus == .enabled },
-                    set: { _ in settings.toggleLogin() }))
+        }
+        Picker(tr("Exibição"), selection: $settings.mode) {
+            ForEach(DisplayMode.allCases, id: \.self) { mode in
+                Text(mode.title).tag(mode)
             }
-            if openPanel != nil {
-                Divider()
-                Button("Sair do SpatialAudio") { NSApp.terminate(nil) }
-            }
+        }.pickerStyle(.inline)
+        Divider()
+        Toggle(tr("Ligar ao conectar os fones"), isOn: $settings.startsOnConnect)
+        Toggle(tr("Atalho ⌃⌥⌘S para ligar e desligar"), isOn: $settings.shortcut)
+        if settings.loginStatus == .requiresApproval {
+            Button(tr("Permitir início nos Ajustes…"), action: settings.toggleLogin)
+        } else {
+            Toggle(tr("Abrir ao iniciar sessão"), isOn: Binding(
+                get: { settings.loginStatus == .enabled },
+                set: { _ in settings.toggleLogin() }))
+        }
+        Divider()
+        Button(tr("Mostrar primeiros passos")) { settings.introduced = false; openPanel?() }
+        if openPanel != nil {
+            Button(tr("Sair do SpatialAudio")) { NSApp.terminate(nil) }
+        }
+    }
+}
+
+struct DisplayMenu: View {
+    let settings: DisplaySettings
+    var openPanel: (() -> Void)? = nil
+    var resize: ((CGSize) -> Void)? = nil
+
+    var body: some View {
+        Menu {
+            DisplayMenuItems(settings: settings, openPanel: openPanel, resize: resize)
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.system(size: 16, weight: .medium))
@@ -111,8 +138,8 @@ struct DisplayMenu: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Exibição e opções do SpatialAudio")
-        .accessibilityLabel("Exibição e opções")
+        .help(tr("Exibição e opções do SpatialAudio"))
+        .accessibilityLabel(tr("Exibição e opções"))
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)) { _ in
             settings.refreshLoginStatus()
         }

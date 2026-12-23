@@ -74,11 +74,14 @@ OSStatus nativeCallback(AudioDeviceID, const AudioTimeStamp *, const AudioBuffer
 @implementation SpatialOutput
 + (instancetype)current {
     SpatialOutput *item = [SpatialOutput new];
-    item->_name = @"Sem saída de áudio";
+    item->_name = NSLocalizedString(@"Sem saída de áudio", nil);
+    item->_uid = item->_model = @"";
     if (readProperty(kAudioObjectSystemObject, kAudioHardwarePropertyDefaultOutputDevice, item->_identifier)
         || !item->_identifier) return item;
     const auto device = item->_identifier;
-    item->_name = stringProperty(device, kAudioObjectPropertyName) ?: @"Saída do Mac";
+    item->_name = stringProperty(device, kAudioObjectPropertyName) ?: NSLocalizedString(@"Saída do Mac", nil);
+    item->_uid = stringProperty(device, kAudioDevicePropertyDeviceUID) ?: @"";
+    item->_model = stringProperty(device, kAudioDevicePropertyModelUID) ?: @"";
     UInt32 transport = 0;
     readProperty(device, kAudioDevicePropertyTransportType, transport);
     item->_bluetooth = transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE;
@@ -113,6 +116,82 @@ OSStatus nativeCallback(AudioDeviceID, const AudioTimeStamp *, const AudioBuffer
     }
     return found;
 }
+
++ (BOOL)otherAppPlaying {
+    for (auto process : audioProcesses()) {
+        UInt32 running = 0;
+        pid_t pid = 0;
+        if (!readProperty(process, kAudioProcessPropertyIsRunningOutput, running) && running
+            && !readProperty(process, kAudioProcessPropertyPID, pid) && pid != getpid()) return YES;
+    }
+    return NO;
+}
+@end
+
+@implementation OutputMonitor {
+    void (^_handler)(void);
+    AudioObjectPropertyListenerBlock _listener;
+    AudioObjectID _device;
+    BOOL _pending;
+}
+
+static const AudioObjectPropertyAddress defaultOutput = {
+    kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+static const AudioObjectPropertyAddress deviceChanges[] = {
+    {kAudioDevicePropertyStreamFormat, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain},
+    {kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain},
+    {kAudioObjectPropertyName, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain},
+    {spatialChannels, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain},
+    {spatialOwnerPID, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain}
+};
+
+- (instancetype)initWithHandler:(void (^)(void))handler {
+    if ((self = [super init])) {
+        _handler = [handler copy];
+        __weak OutputMonitor *weak = self;
+        _listener = ^(UInt32, const AudioObjectPropertyAddress *) { [weak changed]; };
+        AudioObjectAddPropertyListenerBlock(kAudioObjectSystemObject, &defaultOutput, dispatch_get_main_queue(), _listener);
+        [self follow];
+    }
+    return self;
+}
+
+// One route change sends several notifications. Report them once.
+- (void)changed {
+    if (_pending) return;
+    _pending = YES;
+    __weak OutputMonitor *weak = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        OutputMonitor *strong = weak;
+        if (!strong) return;
+        strong->_pending = NO;
+        [strong follow];
+        strong->_handler();
+    });
+}
+
+- (void)follow {
+    AudioObjectID device = 0;
+    readProperty(kAudioObjectSystemObject, kAudioHardwarePropertyDefaultOutputDevice, device);
+    if (device == _device) return;
+    [self unfollow];
+    _device = device;
+    if (!device) return;
+    for (const auto &address : deviceChanges)
+        AudioObjectAddPropertyListenerBlock(device, &address, dispatch_get_main_queue(), _listener);
+}
+
+- (void)unfollow {
+    if (!_device) return;
+    for (const auto &address : deviceChanges)
+        AudioObjectRemovePropertyListenerBlock(_device, &address, dispatch_get_main_queue(), _listener);
+    _device = 0;
+}
+
+- (void)dealloc {
+    [self unfollow];
+    AudioObjectRemovePropertyListenerBlock(kAudioObjectSystemObject, &defaultOutput, dispatch_get_main_queue(), _listener);
+}
 @end
 
 @implementation SpatialSession {
@@ -122,39 +201,39 @@ OSStatus nativeCallback(AudioDeviceID, const AudioTimeStamp *, const AudioBuffer
     BOOL _started;
 }
 
-- (NSString *)startOn:(SpatialOutput *)output excluding:(NSArray<NSNumber *> *)processes {
+- (NSString *)startOn:(SpatialOutput *)output excluding:(NSArray<NSNumber *> *)processes lead:(double)lead {
     [self stop];
     @try {
-        NSString *failure = [self prepare:output excluding:processes];
+        NSString *failure = [self prepare:output excluding:processes lead:lead];
         if (failure) [self stop];
         return failure;
     } @catch (NSException *exception) {
         [self stop];
-        return @"O macOS não conseguiu configurar a saída 3D. Reconecte os fones.";
+        return NSLocalizedString(@"O macOS não conseguiu configurar a saída 3D. Reconecte os fones.", nil);
     }
 }
 
-- (NSString *)prepare:(SpatialOutput *)output excluding:(NSArray<NSNumber *> *)processes {
+- (NSString *)prepare:(SpatialOutput *)output excluding:(NSArray<NSNumber *> *)processes lead:(double)lead {
     auto device = output.identifier;
     NSString *uid = stringProperty(device, kAudioDevicePropertyDeviceUID);
     if (!output.available || !uid || SpatialOutput.current.identifier != device)
-        return @"Selecione os AirPods em estéreo como saída do Mac.";
+        return NSLocalizedString(@"Selecione os AirPods em estéreo como saída do Mac.", nil);
     _apple = std::make_unique<spatial::ApplePlayback>();
-    if (!_apple->configure(output.rate, uid)) return @"O macOS não aceitou o formato estéreo.";
+    if (!_apple->configure(output.rate, uid, lead)) return NSLocalizedString(@"O macOS não aceitou o formato estéreo.", nil);
     auto process = ownProcess();
-    if (!process) return @"O Core Audio não identificou o app. Feche e abra novamente.";
+    if (!process) return NSLocalizedString(@"O Core Audio não identificou o app. Feche e abra novamente.", nil);
     CATapDescription *tap = [[CATapDescription alloc] initExcludingProcesses:[processes arrayByAddingObject:@(process)]
                                                                andDeviceUID:uid withStream:0];
     tap.name = @"SpatialAudio";
     tap.privateTap = YES;
     tap.muteBehavior = CATapMutedWhenTapped;
     OSStatus status = AudioHardwareCreateProcessTap(tap, &_tap);
-    if (status) return [NSString stringWithFormat:@"Verifique a permissão de áudio do sistema (%d).", status];
+    if (status) return [NSString stringWithFormat:NSLocalizedString(@"Verifique a permissão de áudio do sistema (%d).", nil), status];
     AudioStreamBasicDescription fmt = {};
     if (readProperty(_tap, kAudioTapPropertyFormat, fmt) || !stereo(fmt) || fmt.mSampleRate != output.rate)
-        return @"A captura não está em estéreo. Confira a saída de som.";
+        return NSLocalizedString(@"A captura não está em estéreo. Confira a saída de som.", nil);
     NSString *tapUID = stringProperty(_tap, kAudioTapPropertyUID);
-    if (!tapUID) return @"O macOS não encontrou a captura de áudio.";
+    if (!tapUID) return NSLocalizedString(@"O macOS não encontrou a captura de áudio.", nil);
     NSDictionary *properties = @{
         @kAudioAggregateDeviceNameKey: @"SpatialAudio • Fones",
         @kAudioAggregateDeviceUIDKey: NSUUID.UUID.UUIDString,
@@ -163,11 +242,11 @@ OSStatus nativeCallback(AudioDeviceID, const AudioTimeStamp *, const AudioBuffer
         @kAudioAggregateDeviceTapListKey: @[@{@kAudioSubTapUIDKey: tapUID, @kAudioSubTapDriftCompensationKey: @YES}]
     };
     status = AudioHardwareCreateAggregateDevice((__bridge CFDictionaryRef)properties, &_aggregate);
-    if (status) return [NSString stringWithFormat:@"Erro ao conectar a saída (%d).", status];
+    if (status) return [NSString stringWithFormat:NSLocalizedString(@"Erro ao conectar a saída (%d).", nil), status];
     status = AudioDeviceCreateIOProcID(_aggregate, nativeCallback, _apple.get(), &_proc);
-    if (status) return [NSString stringWithFormat:@"Erro ao preparar a reprodução (%d).", status];
+    if (status) return [NSString stringWithFormat:NSLocalizedString(@"Erro ao preparar a reprodução (%d).", nil), status];
     status = AudioDeviceStart(_aggregate, _proc);
-    if (status) return [NSString stringWithFormat:@"Confira a permissão de áudio do sistema e tente novamente (%d).", status];
+    if (status) return [NSString stringWithFormat:NSLocalizedString(@"Confira a permissão de áudio do sistema e tente novamente (%d).", nil), status];
     _started = YES;
     return nil;
 }

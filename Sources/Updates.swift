@@ -47,15 +47,15 @@ struct UpdatesMenu: View {
     @ObservedObject private var updates = Updates.shared
     var body: some View {
         Menu {
-            Button(updates.available ? "Ver nova versão…" : "Buscar Atualizações…") {
+            Button(updates.available ? tr("Ver nova versão…") : tr("Buscar Atualizações…")) {
                 updates.check()
             }.disabled(!updates.canCheck && !updates.available)
-            Toggle("Buscar automaticamente",
+            Toggle(tr("Buscar automaticamente"),
                    isOn: Binding(get: { updates.automatic }, set: updates.setAutomatic))
             Divider()
             Text("SpatialAudio " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""))
         } label: {
-            Text(updates.available ? "Atualizar" : "Atualizações")
+            Text(updates.available ? tr("Atualizar") : tr("Atualizações"))
                 .foregroundStyle(updates.available ? Color.accentColor : Color.primary)
         }
         .menuStyle(.borderlessButton)

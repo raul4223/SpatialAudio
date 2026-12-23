@@ -28,6 +28,8 @@ struct DesktopWidget: View {
                 }
             }
             .frame(width: size.width, height: size.height)
+            .contentShape(shape)
+            .contextMenu { DisplayMenuItems(settings: settings, openPanel: openPanel, resize: resize) }
             .onHover { hovering = $0 }
             .buttonStyle(.glass)
             .background { WidgetGlass(shape: shape) }
@@ -43,12 +45,18 @@ struct DesktopWidget: View {
     }
 
     private func artwork(_ diameter: CGFloat) -> some View {
-        WidgetArtwork(active: model.active, level: model.level)
-            .scaleEffect(diameter / 170)
+        Group {
+            if diameter < 40 {
+                SmallArtwork(active: model.active)
+            } else {
+                LiveWidgetArtwork(meter: model.meter, active: model.active)
+                    .scaleEffect(diameter / 170)
+            }
+        }
             .frame(width: diameter, height: diameter)
             .contentShape(Rectangle())
             .gesture(WindowDragGesture())
-            .help("Arraste para mover o widget")
+            .help(tr("Arraste para mover o widget"))
     }
 
     private func compact(_ size: CGSize) -> some View {
@@ -72,7 +80,14 @@ struct DesktopWidget: View {
                 }
             }
             .position(x: size.width / 2, y: size.height / 2 + 6)
-            .help(model.notice ?? (model.active ? "Desligar" : "Ligar"))
+            .help(model.hint)
+            // The compact widget has no text, so a badge tells the state apart.
+            if let badge = StateBadge(phase: model.phase) {
+                Button(action: openPanel) { badge }
+                    .buttonStyle(.plain)
+                    .help(model.hint)
+                    .position(x: size.width / 2 + buttonSize * 0.38, y: size.height / 2 + 6 + buttonSize * 0.38)
+            }
         }
     }
 
@@ -94,13 +109,13 @@ struct DesktopWidget: View {
                 Text(model.output.name)
                     .font(.body.weight(.medium))
                     .lineLimit(1).truncationMode(.middle).help(model.output.name)
-                if model.notice != nil || !model.output.available {
-                    Button("Verificar saída…", action: openPanel)
+                if model.phase == .problem || !model.usable && !model.interrupted {
+                    Button(tr("Verificar saída…"), action: openPanel)
                         .buttonStyle(.link)
-                        .help(model.notice ?? "Use uma saída estéreo de 44,1 ou 48 kHz.")
+                        .help(model.hint)
                 } else {
                     HStack(spacing: 5) {
-                        Circle().fill(model.active ? Color.green : .secondary.opacity(0.6))
+                        Circle().fill(model.phase.color)
                             .frame(width: 7, height: 7)
                         Text(model.status).font(.subheadline).lineLimit(1)
                     }
@@ -114,6 +129,30 @@ struct DesktopWidget: View {
             .padding(.vertical, min(20, size.height * 0.1))
         }
         .padding(.leading, 6).padding(.trailing, 20)
+    }
+}
+
+struct StateBadge: View {
+    let phase: Model.Phase
+    private let symbol: String
+
+    init?(phase: Model.Phase) {
+        self.phase = phase
+        switch phase {
+        case .problem: symbol = "exclamationmark"
+        case .interrupted: symbol = "pause.fill"
+        case .native: symbol = "waveform"
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(.black)
+            .frame(width: 20, height: 20)
+            .background(Circle().fill(phase.color))
+            .accessibilityLabel(tr("Abrir painel"))
     }
 }
 
@@ -144,12 +183,14 @@ private struct WidgetGlass: View {
 
 final class WidgetWindow: NSPanel, NSWindowDelegate {
     private let settings: DisplaySettings
+    private let model: Model
 
     init(model: Model, settings: DisplaySettings, openPanel: @escaping () -> Void) {
         self.settings = settings
+        self.model = model
         super.init(contentRect: CGRect(origin: .zero, size: WidgetLayout.standard),
                    styleMask: [.borderless, .nonactivatingPanel, .resizable], backing: .buffered, defer: false)
-        title = "SpatialAudio na Mesa"
+        title = tr("SpatialAudio na Mesa")
         appearance = NSAppearance(named: .darkAqua)
         minSize = WidgetLayout.minimum
         acceptsMouseMovedEvents = true
@@ -186,7 +227,21 @@ final class WidgetWindow: NSPanel, NSWindowDelegate {
     func windowDidResize(_ notification: Notification) {
         guard isVisible else { return }
         settings.widgetSize = frame.size
+        reportVisibility()
         settings.widgetOrigin = frame.origin
+    }
+
+    // The widget is usually behind other windows. Stop its animation there.
+    func windowDidChangeOcclusionState(_ notification: Notification) { reportVisibility() }
+
+    override func orderOut(_ sender: Any?) {
+        super.orderOut(sender)
+        reportVisibility()
+    }
+
+    private func reportVisibility() {
+        let animated = min(frame.height - 10, frame.width * 0.455) >= 40 && !WidgetLayout.isCompact(frame.size)
+        model.setVisible(self, isVisible && occlusionState.contains(.visible) && animated)
     }
 
     func windowDidMove(_ notification: Notification) {

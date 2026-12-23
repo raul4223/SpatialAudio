@@ -3,23 +3,24 @@ import SwiftUI
 
 // Explicit launch flags only. Neither check stores microphone or system audio.
 func checkOutput(_ model: Model, seconds: Int = 30) {
-    guard model.output.bluetooth && model.output.available else {
-        print("No stereo Bluetooth output")
+    guard model.usable else {
+        print("No compatible stereo headphones")
         NSApp.terminate(nil)
         return
     }
-    model.toggle()
+    model.setVisible(model, true)
+    model.turnOn()
     var ticks = 0
     var signal = 0
     Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { timer in
         if model.busy { return }
         ticks += 1
-        if model.level > 0.0001 { signal += 1 }
+        if model.meter.level > 0.0001 { signal += 1 }
         print("blocks=\(model.blocks) t=\(Double(ticks)/2) signal=\(signal) \(model.notice ?? "")")
         fflush(stdout)
         if ticks >= seconds * 2 || !model.active {
             timer.invalidate()
-            model.stop()
+            model.turnOff()
             print("Capture stopped. Same output available: \(SpatialOutput.current().identifier == model.output.identifier)")
             fflush(stdout)
             NSApp.terminate(nil)

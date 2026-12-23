@@ -21,6 +21,9 @@ class ApplePlayback {
     int32_t rate = 0;
     int64_t cursor = 0;
     bool playing = false;
+    double lead = 0;
+    int64_t settled = 0;
+    double reference = 0;
 
     bool enqueue(const Packet &packet) {
         CMBlockBufferRef block = nullptr;
@@ -41,13 +44,18 @@ class ApplePlayback {
         if (player.status == AVQueuedSampleBufferRenderingStatusFailed) return false;
         // AirPods need time to schedule playback over Bluetooth. Avoid constant
         // rate corrections: the tap and the player run on the same output clock.
-        if (!playing && cursor >= rate / 5) {
+        if (!playing && cursor >= rate * lead) {
             [clock setRate:1 time:kCMTimeZero];
             playing = true;
+            settled = cursor + rate * 3 / 2;
         }
-        if (playing && cursor % 8192 < packet.frames) {
+        // The renderer adds its own delay, which varies with the headphones, so
+        // compare with the distance measured once playback has settled. Losing
+        // most of the lead would starve it, and growth would add delay.
+        if (playing && cursor >= settled && cursor % 8192 < packet.frames) {
             double ahead = double(cursor) / rate - CMTimeGetSeconds(clock.currentTime);
-            if (ahead < -0.05 || ahead > 0.65) return false;
+            if (!reference) reference = ahead;
+            if (ahead < reference - lead * 0.8 || ahead > reference + 0.25) return false;
         }
         return true;
     }
@@ -71,7 +79,8 @@ public:
     std::atomic<float> peak{0};
     std::atomic<bool> failed{false};
 
-    bool configure(double sampleRate, NSString *uid) {
+    bool configure(double sampleRate, NSString *uid, double leadTime) {
+        lead = leadTime;
         rate = static_cast<int32_t>(sampleRate);
         AudioStreamBasicDescription pcm = { sampleRate, kAudioFormatLinearPCM, kAudioFormatFlagsNativeFloatPacked,
                                              8, 1, 8, 2, 32, 0 };
