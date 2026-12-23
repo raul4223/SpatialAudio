@@ -27,7 +27,7 @@ O recurso depende do Mac, dos fones e do conteúdo. Alguns players usam outra sa
 
 Para conferir o download, execute `shasum -a 256` seguido do caminho do arquivo e compare o resultado com a linha correspondente em `SHA256SUMS` na mesma versão.
 
-**Primeira abertura** — A distribuição atual usa assinatura local ad hoc, sem certificado Developer ID nem notarização da Apple. O macOS pode bloquear o app baixado. Consulte as [orientações de segurança da Apple](https://support.apple.com/pt-br/102445) ou compile o projeto localmente. A assinatura das atualizações é independente da verificação inicial do macOS.
+**Primeira abertura** — A partir da 0.8.1, o app usa um certificado próprio autoassinado, sem Developer ID nem notarização da Apple. Ele mantém a mesma identidade entre versões, para o macOS lembrar a permissão de áudio. O macOS pode bloquear o app baixado. Consulte as [orientações de segurança da Apple](https://support.apple.com/pt-br/102445) ou compile o projeto localmente. A assinatura das atualizações é independente da verificação inicial do macOS.
 
 ## Como usar
 
@@ -46,7 +46,7 @@ O indicador **Em reprodução** confirma a passagem do áudio. Confira o efeito 
   <img src="Docs/Widget-on.png" width="144" alt="Widget ligado com esfera verde-menta e silhueta prateada">
 </p>
 
-Clique em **⋯** no painel ou no widget para escolher **Apenas barra de menus**, **Apenas widget na Mesa** ou **Ambos** (padrão). A troca preserva a sessão de áudio. O ícone usa o contraste da barra do macOS. As ondas ficam cheias quando ligado, e um ponto indica pausa ou problema.
+Clique em **⋯** no painel ou no widget para escolher **Apenas barra de menus**, **Apenas widget na Mesa** ou **Ambos** (padrão). A troca preserva a sessão de áudio. O ícone usa o contraste da barra do macOS. As cinco caixas em volta da esfera ficam cheias quando ligado, e um **!** indica pausa ou problema.
 
 - Arraste uma borda ou um canto para redimensionar livremente. Arraste a esfera ou uma área vazia para mover. O app lembra a posição, o tamanho e o modo.
 - Em **⋯ → Tamanho do widget**, escolha **Mínimo** (104 × 104 pontos), **Compacto** (144 × 144) ou **Padrão** (374 × 180). Nos tamanhos menores, passe o ponteiro sobre o widget para revelar **⋯** ou use o botão direito. Um selo ao lado do botão indica pausa, problema ou áudio nativo.

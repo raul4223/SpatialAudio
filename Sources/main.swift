@@ -7,7 +7,7 @@ final class StatusPanel: NSPanel {
     override func cancelOperation(_ sender: Any?) { orderOut(nil) }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSStatusItemExpandedInterfaceDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let model = Model()
     private var item: NSStatusItem!
     private let checking = CommandLine.arguments.contains("--check-panel")
@@ -17,7 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
     private lazy var widget = WidgetWindow(model: model, settings: settings) { [weak self] in
         self?.show(fromWidget: true)
     }
+    private lazy var welcome = Welcome(model: model, settings: settings)
     private var dismissing = false
+    private var closedAt: TimeInterval = 0
     private var pendingShow: DispatchWorkItem?
     private var lastAnchor: CGRect = .zero
     private var shownPhase: Model.Phase?
@@ -65,7 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         if !checking { Updates.shared.start() }
         #endif
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.expandedInterfaceDelegate = self
+        // A plain button action. An expanded interface session gets stuck when the
+        // menu bar hides the icon while closing, and later clicks never arrive.
+        item.button?.target = self
+        item.button?.action = #selector(iconClicked)
         if checking {
             item.autosaveName = "SpatialAudioCheck"
             settings.mode = .both
@@ -86,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
                 .store(in: &subscriptions)
             settings.$shortcut.removeDuplicates().sink { [weak self] in self?.shortcut.setEnabled($0) }
                 .store(in: &subscriptions)
+            settings.openWelcome = { [weak self] in self?.dismiss(); self?.welcome.present() }
             model.startIfConnected()
         }
         let center = NSWorkspace.shared.notificationCenter
@@ -95,7 +101,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            if self.checking || self.settings.mode == .menu { self.show() }
+            if !self.checking && !self.settings.introduced {
+                self.welcome.present()
+            } else if self.checking || self.settings.mode == .menu {
+                self.show()
+            }
             if self.checking {
                 DispatchQueue.main.async { self.checkPanel() }
                 return
@@ -142,15 +152,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         if settings.mode.showsWidget { widget.restorePosition() }
     }
 
-    func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
+    @objc private func iconClicked() {
+        // Pressing the icon already closed an open panel. Do not open it again.
+        let justClosed = ProcessInfo.processInfo.systemUptime - closedAt < 0.4
         if NSEvent.modifierFlags.contains(.option) {
+            dismiss()
             model.toggle()
-            DispatchQueue.main.async { self.dismiss() }
-        } else if panel.isVisible { dismiss() } else { show() }
-    }
-
-    func statusItemDidEndExpandedInterfaceSession(_ statusItem: NSStatusItem, animated: Bool) {
-        dismiss()
+        } else if panel.isVisible {
+            dismiss()
+        } else if !justClosed {
+            show(fromClick: true)
+        }
     }
 
     @objc private func sleep() { dismiss(); model.willSleep() }
@@ -161,7 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         pendingShow = nil
         dismissing = true
         defer { dismissing = false }
-        item.expandedInterfaceSession?.cancel()
+        if panel.isVisible { closedAt = ProcessInfo.processInfo.systemUptime }
         panel.orderOut(nil)
         model.setVisible(panel, false)
         item.button?.highlight(false)
@@ -169,12 +181,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         if let localClick { NSEvent.removeMonitor(localClick); self.localClick = nil }
     }
 
-    private func show(fromWidget: Bool = false) {
+    private func show(fromWidget: Bool = false, fromClick clicked: Bool = false) {
         guard item != nil, let button = item.button else { return }
         let useWidget = fromWidget || !item.isVisible
         let source = useWidget ? widget : button.window
         let pointer = NSEvent.mouseLocation
-        let clicked = item.expandedInterfaceSession != nil
         let cursorScreen = NSScreen.screens.first { $0.frame.contains(pointer) }
         guard let screen = (clicked ? cursorScreen : nil) ?? source?.screen ?? NSScreen.main else { return }
         // The status item can initially be a remote view with a zero-height frame.
@@ -201,7 +212,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         host.frame = CGRect(origin: .zero, size: frame.size)
         window.makeKeyAndOrderFront(nil)
         model.setVisible(window, true)
-        if !useWidget { button.highlight(true) }
+        // The button clears its highlight when the click ends, so set it after that.
+        if !useWidget { DispatchQueue.main.async { button.highlight(window.isVisible) } }
         if anchor == fallback { alignWhenReady(on: screen) }
         guard outsideClick == nil else { return }
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
@@ -256,7 +268,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSt
         show()
         let reopened = panel.isVisible && panel.frame == rect
         print("closed=\(closed) reopened=\(reopened) frame=\(panel.frame)")
-        let modesValid = checkModes(button)
+        // The icon has to answer every click, however many times it is used.
+        var answers = true
+        for press in 0..<40 {
+            closedAt = 0
+            let before = panel.isVisible
+            button.performClick(nil)
+            answers = answers && panel.isVisible != before
+            if press == 20 { screensChanged() }
+        }
+        // The press that closes the panel must not reopen it on release.
+        if !panel.isVisible { show() }
+        dismiss()
+        button.performClick(nil)
+        answers = answers && !panel.isVisible
+        print("clicks=\(answers)")
+        let modesValid = answers && checkModes(button)
         print(valid && closed && reopened && modesValid && !model.active ? "PASS: panel, modes, widget, icon" : "FAIL: panel or modes")
         dismiss()
         NSApp.terminate(nil)

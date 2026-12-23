@@ -9,7 +9,6 @@
 "Ligar" = "Turn On";
 "Desligar" = "Turn Off";
 "Cancelar" = "Cancel";
-"Pronto" = "Done";
 "Sair" = "Quit";
 "Estéreo" = "Stereo";
 "Saída incompatível" = "Unsupported output";
@@ -27,9 +26,6 @@
 "Os fones estão em modo de chamada. Escolha outro microfone para liberar o estéreo." = "The headphones are in call mode. Choose another microphone to get stereo back.";
 "Depois de ligar, ative o Áudio Espacial no menu dos AirPods." = "After turning on, enable Spatial Audio in the AirPods menu.";
 "Falha na reprodução. O som original foi restaurado. Tente ligar novamente." = "Playback failed. The original sound was restored. Try turning on again.";
-"Ligue o SpatialAudio" = "Turn on SpatialAudio";
-"Toque uma música ou vídeo" = "Play a song or video";
-"Ative o efeito no menu dos AirPods" = "Enable it in the AirPods menu";
 "Apenas barra de menus" = "Menu bar only";
 "Apenas widget na Mesa" = "Desktop widget only";
 "Ambos" = "Both";
@@ -43,7 +39,6 @@
 "Atalho ⌃⌥⌘S para ligar e desligar" = "Use ⌃⌥⌘S to turn on and off";
 "Permitir início nos Ajustes…" = "Allow Login Item in Settings…";
 "Abrir ao iniciar sessão" = "Open at login";
-"Mostrar primeiros passos" = "Show First Steps";
 "Sair do SpatialAudio" = "Quit SpatialAudio";
 "Exibição e opções do SpatialAudio" = "SpatialAudio display and options";
 "Exibição e opções" = "Display and options";
@@ -67,3 +62,19 @@
 "Erro ao conectar a saída (%d)." = "Could not connect the output (%d).";
 "Erro ao preparar a reprodução (%d)." = "Could not prepare playback (%d).";
 "Confira a permissão de áudio do sistema e tente novamente (%d)." = "Check the system audio permission and try again (%d).";
+"Mostrar introdução" = "Show Introduction";
+"Boas-vindas ao SpatialAudio" = "Welcome to SpatialAudio";
+"Som espacial nos seus fones, em qualquer app." = "Spatial sound in your headphones, from any app.";
+"Conecte os fones" = "Connect your headphones";
+"AirPods ou Beats compatíveis com Áudio Espacial." = "AirPods or Beats that support Spatial Audio.";
+"Ligue o SpatialAudio" = "Turn on SpatialAudio";
+"Permita a captura de áudio se o macOS pedir." = "Allow audio capture if macOS asks.";
+"Toque uma música ou vídeo" = "Play a song or video";
+"Pode ser em qualquer app ou site." = "Any app or website works.";
+"Ative o efeito" = "Turn on the effect";
+"Na barra de menus, abra o menu dos AirPods e escolha Fixo ou Cabeça Rastreada." = "In the menu bar, open the AirPods menu and choose Fixed or Head Tracked.";
+"Já ativei" = "Done";
+"Tudo pronto. Se não vir o ícone na barra de menus, procure na seta ‹." = "All set. If you do not see the icon in the menu bar, look behind the ‹ arrow.";
+"Se não vir o ícone na barra de menus, procure na seta ‹." = "If you do not see the icon in the menu bar, look behind the ‹ arrow.";
+"Pular" = "Skip";
+"Concluir" = "Finish";

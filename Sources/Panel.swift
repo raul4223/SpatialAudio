@@ -59,15 +59,10 @@ struct Panel: View {
                 .lineLimit(1).truncationMode(.middle).help(model.output.name)
             Text(format).font(.subheadline).foregroundStyle(.secondary).padding(.top, 2)
             power.controlSize(.large).padding(.top, 12)
-            Group {
-                if settings.introduced || model.notice != nil {
-                    Text(model.hint).font(.subheadline).multilineTextAlignment(.center)
-                        .foregroundStyle(model.notice == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-                        .lineLimit(3).minimumScaleFactor(0.90)
-                } else {
-                    FirstSteps(model: model, settings: settings)
-                }
-            }.frame(maxWidth: .infinity, minHeight: 60)
+            Text(model.hint).font(.subheadline).multilineTextAlignment(.center)
+                .foregroundStyle(model.notice == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                .lineLimit(3).minimumScaleFactor(0.90)
+                .frame(maxWidth: .infinity, minHeight: 60)
             Spacer(minLength: 0)
             Divider()
             HStack {
@@ -97,32 +92,6 @@ struct Panel: View {
         } else {
             PowerButton(model: model).buttonStyle(.glassProminent)
         }
-    }
-}
-
-// Turning the effect on in the AirPods menu is the step people miss.
-private struct FirstSteps: View {
-    @ObservedObject var model: Model
-    let settings: DisplaySettings
-
-    private func step(_ number: Int, _ text: String, done: Bool) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: done ? "checkmark.circle.fill" : "\(number).circle")
-                .foregroundStyle(done ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary))
-            Text(text).lineLimit(1).minimumScaleFactor(0.85)
-            Spacer(minLength: 0)
-        }
-    }
-
-    var body: some View {
-        VStack(spacing: 3) {
-            step(1, tr("Ligue o SpatialAudio"), done: model.active)
-            step(2, tr("Toque uma música ou vídeo"), done: model.active && !model.waiting)
-            HStack(spacing: 6) {
-                step(3, tr("Ative o efeito no menu dos AirPods"), done: false)
-                Button(tr("Pronto")) { settings.introduced = true }.buttonStyle(.link)
-            }
-        }.font(.subheadline)
     }
 }
 

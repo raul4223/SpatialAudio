@@ -6,6 +6,12 @@ cd "$(dirname "$0")/.."
 version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
 account=$(plutil -extract CFBundleIdentifier raw Info.plist)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+# The same certificate in every release keeps the audio permission after updates.
+export CODE_SIGN_IDENTITY="SpatialAudio Self Signed"
+security find-identity -p codesigning | grep -Fq "\"$CODE_SIGN_IDENTITY\"" || {
+    echo 'Certificado ausente. Rode Scripts/identity.sh ou restaure a cópia da chave.' >&2
+    exit 1
+}
 ./test.sh
 ./build.sh --updates
 source Scripts/sparkle.sh

@@ -18,4 +18,4 @@ A compilação comum com `./build.sh` mantém as personalizações locais fora d
 
 O feed usa a URL estável `releases/latest/download/appcast.xml`. Cada versão aponta para o próprio ZIP em `releases/download/vX.Y.Z/`. Não publique como mais recente uma release sem feed.
 
-O processo atual produz uma assinatura ad hoc. Para distribuição com Developer ID, configure a assinatura dos componentes internos e do app, o runtime reforçado e a [notarização](https://developer.apple.com/developer-id/) antes da geração do pacote final.
+`Scripts/release.sh` assina com o certificado local "SpatialAudio Self Signed", criado uma única vez por `Scripts/identity.sh`. Guarde uma cópia da chave exportada do Acesso às Chaves. Sem ela, um certificado novo faz o macOS pedir a permissão de áudio outra vez. `./build.sh` sozinho continua usando assinatura ad hoc. Para distribuição com Developer ID, configure a assinatura dos componentes internos e do app, o runtime reforçado e a [notarização](https://developer.apple.com/developer-id/) antes da geração do pacote final.

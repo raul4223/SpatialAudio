@@ -27,10 +27,11 @@ final class DisplaySettings: ObservableObject {
     @Published var shortcut: Bool {
         didSet { defaults.set(shortcut, forKey: "shortcut") }
     }
-    // The three first steps stay in the panel until the person closes them.
+    // The welcome window opens by itself until the person closes it once.
     @Published var introduced: Bool {
         didSet { defaults.set(introduced, forKey: "introduced") }
     }
+    var openWelcome: (() -> Void)?
     @Published private(set) var loginStatus = SMAppService.mainApp.status
 
     init(defaults: UserDefaults = .standard) {
@@ -115,7 +116,7 @@ struct DisplayMenuItems: View {
                 set: { _ in settings.toggleLogin() }))
         }
         Divider()
-        Button(tr("Mostrar primeiros passos")) { settings.introduced = false; openPanel?() }
+        Button(tr("Mostrar introdução")) { settings.openWelcome?() }
         if openPanel != nil {
             Button(tr("Sair do SpatialAudio")) { NSApp.terminate(nil) }
         }
