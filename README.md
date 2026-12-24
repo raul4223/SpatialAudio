@@ -89,6 +89,7 @@ Feche outra cópia do app antes de abrir o build local. O build padrão funciona
 | `Sources/Audio.mm`, `Sources/ApplePlayback.hpp` | [Tap do Core Audio](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) e reprodução por AVSampleBufferAudioRenderer |
 | `Sources/Model.swift`, `Sources/Recovery.swift` | Estado do app, retomada automática e novas tentativas |
 | `Sources/Headphones.swift` | Fones compatíveis e imagem do modelo, lida do próprio macOS |
+| `Sources/Welcome.swift`, `Sources/Tour.swift`, `Sources/Orb.swift` | Introdução, etapas que avançam sozinhas e esfera em 3D |
 | `Sources/Mark.swift` | Símbolo do app, usado no ícone e na barra de menus |
 | `Resources/en.strings` | Textos em inglês. O português fica no código |
 | `Sources/Priority.swift` | Regra que mantém o áudio multicanal nativo fora da captura |

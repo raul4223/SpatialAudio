@@ -48,6 +48,18 @@ struct Headphones: Equatable {
         return names.first { type.hasPrefix("com.apple." + $0.0) }?.1 ?? "headphones"
     }
 
+    // The full turn macOS plays in its own connection banner. Also read from the
+    // system, so it may be missing. Variants of a model share the same look.
+    var turntable: URL? {
+        guard let product, let type else { return nil }
+        let similar = [("airpods-pro-2025", 8231), ("airpods-pro-gen2", 8212), ("airpods-pro", 8206), ("airpods-max", 8223),
+                       ("airpods-gen3", 8211), ("airpods-gen4", 8217), ("airpods-gen5", 8217)]
+            .first { type.hasPrefix("com.apple." + $0.0) }?.1
+        return [product, similar].compactMap { $0 }.lazy.map {
+            URL(fileURLWithPath: "/System/Library/CoreServices/BluetoothUIService.app/Contents/Resources/Banner-PID-\($0)-mov/Banner-PID-\($0)-Loop.mov")
+        }.first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     enum Picture {
         case pair(NSImage, NSImage)
         case large(NSImage)

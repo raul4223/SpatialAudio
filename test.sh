@@ -15,6 +15,6 @@ xcrun swiftc Sources/Priority.swift Tests/PriorityTests.swift -o .build/Priority
 .build/PriorityTests
 # The model runs against simulated audio. Nothing is captured or played.
 xcrun clang -Wall -fobjc-arc -c Tests/Simulated.m -o .build/Simulated.o
-xcrun swiftc -swift-version 5 -import-objc-header Tests/Simulated.h Sources/{Model,Priority,Recovery,Headphones}.swift \
+xcrun swiftc -swift-version 5 -import-objc-header Tests/Simulated.h Sources/{Model,Priority,Recovery,Headphones,Tour}.swift \
   Tests/ModelTests.swift .build/Simulated.o -framework QuartzCore -o .build/ModelTests
 .build/ModelTests

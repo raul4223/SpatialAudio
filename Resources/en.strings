@@ -64,9 +64,7 @@
 "Confira a permissão de áudio do sistema e tente novamente (%d)." = "Check the system audio permission and try again (%d).";
 "Mostrar introdução" = "Show Introduction";
 "Boas-vindas ao SpatialAudio" = "Welcome to SpatialAudio";
-"Som espacial nos seus fones, em qualquer app." = "Spatial sound in your headphones, from any app.";
 "Conecte os fones" = "Connect your headphones";
-"AirPods ou Beats compatíveis com Áudio Espacial." = "AirPods or Beats that support Spatial Audio.";
 "Ligue o SpatialAudio" = "Turn on SpatialAudio";
 "Permita a captura de áudio se o macOS pedir." = "Allow audio capture if macOS asks.";
 "Toque uma música ou vídeo" = "Play a song or video";
@@ -74,7 +72,12 @@
 "Ative o efeito" = "Turn on the effect";
 "Na barra de menus, abra o menu dos AirPods e escolha Fixo ou Cabeça Rastreada." = "In the menu bar, open the AirPods menu and choose Fixed or Head Tracked.";
 "Já ativei" = "Done";
-"Tudo pronto. Se não vir o ícone na barra de menus, procure na seta ‹." = "All set. If you do not see the icon in the menu bar, look behind the ‹ arrow.";
-"Se não vir o ícone na barra de menus, procure na seta ‹." = "If you do not see the icon in the menu bar, look behind the ‹ arrow.";
-"Pular" = "Skip";
 "Concluir" = "Finish";
+"AirPods ou Beats compatíveis aparecem aqui assim que se conectam ao Mac." = "Compatible AirPods or Beats appear here as soon as they connect to the Mac.";
+"Fones conectados" = "Headphones connected";
+"Continuar sem fones" = "Continue Without Headphones";
+"Continuar" = "Continue";
+"Agora não" = "Not Now";
+"Tudo pronto" = "All set";
+"Ligue quando quiser" = "Turn it on any time";
+"O SpatialAudio fica na barra de menus. Se não vir o ícone, procure na seta ‹." = "SpatialAudio stays in the menu bar. If you do not see the icon, look behind the ‹ arrow.";

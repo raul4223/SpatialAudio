@@ -94,5 +94,34 @@ import AppKit
         precondition(model.active)
         model.turnOff()
         print("PASS: native priority, permission errors and start on connection")
+
+        // The introduction waits for headphones, then follows each step by itself.
+        Simulation.uid = "speakers"; Simulation.model = ""; Simulation.silent = true
+        let person = Model()
+        let tour = Tour(model: person, search: 0.1, pause: 0.4)
+        wait(0.8)
+        precondition(tour.step == .connect && tour.headphones == nil)
+        Simulation.uid = "pods"; Simulation.model = "2024 4c"; Simulation.notify(); wait(0.1)
+        precondition(tour.step == .connect && tour.done && tour.headphones == person.headphones)
+        Simulation.uid = "speakers"; Simulation.model = ""; Simulation.notify(); wait(0.6)
+        precondition(tour.step == .connect && tour.headphones == nil, "headphones left before moving on")
+        Simulation.uid = "pods"; Simulation.model = "2024 4c"; Simulation.notify(); wait(0.6)
+        precondition(tour.step == .turnOn && !person.active, "never turns on by itself")
+        person.turnOn(); wait(0.8)
+        precondition(tour.step == .play && !tour.done)
+        Simulation.silent = false; wait(1.2)
+        precondition(tour.step == .effect); wait(0.6)
+        precondition(tour.step == .effect, "only the person confirms the effect")
+        tour.next(); tour.next()
+        precondition(tour.step == .ready)
+        person.turnOff()
+
+        // Every step can be passed without headphones.
+        Simulation.uid = "speakers"; Simulation.model = ""; Simulation.notify()
+        let skipping = Tour(model: person, search: 0, pause: 0.1)
+        for _ in 0..<4 { skipping.next() }
+        wait(0.3)
+        precondition(skipping.step == .ready && skipping.headphones == nil)
+        print("PASS: introduction follows the headphones and never requires them")
     }
 }
