@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private lazy var shortcut = Shortcut { [weak self] in self?.model.toggle() }
     private var outsideClick: Any?
     private var localClick: Any?
-    private lazy var host = NSHostingView(rootView: Panel(model: model, settings: settings))
+    private lazy var host = NSHostingView(rootView: Panel(model: model, settings: settings, open: false))
     private lazy var panel: StatusPanel = {
         let window = StatusPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                  backing: .buffered, defer: false)
@@ -175,6 +175,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         defer { dismissing = false }
         if panel.isVisible { closedAt = ProcessInfo.processInfo.systemUptime }
         panel.orderOut(nil)
+        host.rootView.open = false
+        host.layoutSubtreeIfNeeded() // A hidden window would put this off.
         model.setVisible(panel, false)
         item.button?.highlight(false)
         if let outsideClick { NSEvent.removeMonitor(outsideClick); self.outsideClick = nil }
@@ -210,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let frame = Placement.frame(button: anchor, visible: screen.visibleFrame, size: Panel.size)
         window.setFrame(frame, display: true)
         host.frame = CGRect(origin: .zero, size: frame.size)
+        host.rootView.open = true
         window.makeKeyAndOrderFront(nil)
         model.setVisible(window, true)
         // The button clears its highlight when the click ends, so set it after that.

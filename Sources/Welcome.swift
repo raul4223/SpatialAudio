@@ -6,7 +6,6 @@ final class Welcome: NSObject, NSWindowDelegate {
     private let model: Model
     private let settings: DisplaySettings
     private var window: NSWindow?
-    private var tour: Tour?
 
     init(model: Model, settings: DisplaySettings) {
         self.model = model
@@ -15,9 +14,7 @@ final class Welcome: NSObject, NSWindowDelegate {
 
     func present() {
         if window == nil {
-            let tour = Tour(model: model)
-            self.tour = tour
-            let content = NSHostingView(rootView: WelcomeView(model: model, tour: tour) { [weak self] in
+            let content = NSHostingView(rootView: WelcomeView(model: model, tour: Tour(model: model)) { [weak self] in
                 self?.window?.close()
             })
             let window = NSWindow(contentRect: CGRect(origin: .zero, size: content.fittingSize),
@@ -39,16 +36,13 @@ final class Welcome: NSObject, NSWindowDelegate {
     // The sphere follows the sound only while the window can be seen.
     func windowDidChangeOcclusionState(_ notification: Notification) {
         guard let window else { return }
-        let visible = window.occlusionState.contains(.visible)
-        model.setVisible(window, visible)
-        if tour?.visible != visible { tour?.visible = visible }
+        model.setVisible(window, window.occlusionState.contains(.visible))
     }
 
     func windowWillClose(_ notification: Notification) {
         settings.introduced = true
         if let window { model.setVisible(window, false) }
         window = nil
-        tour = nil
     }
 }
 
@@ -60,7 +54,7 @@ struct WelcomeView: View {
     var body: some View {
         VStack(spacing: 0) {
             Stage(meter: model.meter, headphones: tour.headphones,
-                  searching: tour.step == .connect && tour.headphones == nil, paused: !tour.visible)
+                  searching: tour.step == .connect && tour.headphones == nil)
             ZStack {
                 message.id(tour.step).transition(.asymmetric(
                     insertion: .offset(x: 40).combined(with: .opacity), removal: .offset(x: -40).combined(with: .opacity)))
@@ -166,11 +160,10 @@ private struct Stage: View {
     let meter: Meter
     let headphones: Headphones?
     let searching: Bool
-    let paused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Orb(meter: meter, headphones: headphones, searching: searching, paused: paused)
+        Orb(meter: meter, headphones: headphones, searching: searching)
             .background { ripple }
             .frame(width: 300, height: 300)
     }

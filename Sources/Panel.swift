@@ -37,6 +37,8 @@ struct Panel: View {
     static let size = CGSize(width: 308, height: 384)
     @ObservedObject var model: Model
     @ObservedObject var settings: DisplaySettings
+    // The sphere exists only while the panel is open, so it costs nothing after that.
+    var open = true
 
     private var format: String {
         if !model.headphones.supportsSpatialAudio { return tr("Saída incompatível") }
@@ -53,7 +55,10 @@ struct Panel: View {
                 Text(model.status).font(.subheadline).foregroundStyle(.secondary)
                 DisplayMenu(settings: settings)
             }.frame(height: 20)
-            LiveArtwork(meter: model.meter, active: model.active, headphones: model.headphones).frame(height: 170)
+            // The sand may fly past the space the sphere takes in the layout.
+            ZStack {
+                if open { Orb(meter: model.meter, headphones: model.headphones).frame(width: 206, height: 206) }
+            }.frame(height: 170)
             Text(model.output.name)
                 .font(.system(size: 15, weight: .semibold))
                 .lineLimit(1).truncationMode(.middle).help(model.output.name)

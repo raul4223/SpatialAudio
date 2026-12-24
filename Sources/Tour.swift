@@ -10,9 +10,6 @@ final class Tour: ObservableObject {
     // The headphones shown inside the sphere. Empty while looking for them.
     @Published private(set) var headphones: Headphones?
 
-    // Nothing moves while the window is covered.
-    @Published var visible = true
-
     private let model: Model
     private let pause: TimeInterval
     private var searching = true

@@ -2,20 +2,19 @@ import AVFoundation
 import SceneKit
 import SwiftUI
 
-// The introduction's sphere, a real 3D scene. Grains of sand cover it and jump
+// The sphere of the introduction and the panel, a real 3D scene. Grains of sand cover it and jump
 // with the sound. Five speakers send waves that spread over the surface, and
 // everything turns around the headphones in the middle.
 struct Orb: View {
     @ObservedObject var meter: Meter
     let headphones: Headphones?
-    let searching: Bool
-    let paused: Bool
+    var searching = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @StateObject private var scene = OrbScene()
 
     var body: some View {
-        OrbView(scene: scene, headphones: headphones, dark: scheme == .dark, paused: paused,
+        OrbView(scene: scene, headphones: headphones, dark: scheme == .dark,
                 input: .init(level: meter.level, searching: searching, still: reduceMotion))
             .overlay {
                 GeometryReader { proxy in
@@ -36,11 +35,10 @@ private struct OrbView: NSViewRepresentable {
     let scene: OrbScene
     let headphones: Headphones?
     let dark: Bool
-    let paused: Bool
     let input: OrbScene.Input
 
     func makeNSView(context: Context) -> SCNView {
-        let view = SCNView()
+        let view = Surface()
         view.scene = scene.scene
         view.pointOfView = scene.camera
         view.backgroundColor = .clear
@@ -54,7 +52,19 @@ private struct OrbView: NSViewRepresentable {
         scene.set(input)
         scene.setDark(dark)
         scene.show(headphones)
-        if view.isPlaying == paused { view.isPlaying = !paused }
+    }
+
+    // Draws only while its window can be seen.
+    private final class Surface: SCNView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let center = NotificationCenter.default, name = NSWindow.didChangeOcclusionStateNotification
+            center.removeObserver(self, name: name, object: nil)
+            if let window { center.addObserver(self, selector: #selector(update), name: name, object: window) }
+            update()
+        }
+
+        @objc private func update() { isPlaying = window?.occlusionState.contains(.visible) == true }
     }
 }
 
@@ -66,8 +76,9 @@ final class OrbScene: NSObject, ObservableObject, SCNSceneRendererDelegate {
     private let globe = SCNNode()  // The grains and the waves.
     private let center = SCNNode() // Headphones, or a person while looking for them.
     private let grains = SCNMaterial(), waves = SCNMaterial()
-    private var shown: Headphones?
+    private var shown: Headphones?? // Nothing yet, a person, or headphones.
     private var isDark: Bool?
+    private var loading: Task<Void, Never>?
 
     // Written by the interface and read by the thread that draws.
     private let lock = NSLock()
@@ -101,7 +112,6 @@ final class OrbScene: NSObject, ObservableObject, SCNSceneRendererDelegate {
         scene.rootNode.addChildNode(key)
         addGrains(15000)
         addWaves()
-        place(Self.person(), arriving: false)
     }
 
     // MARK: Interface
@@ -120,21 +130,25 @@ final class OrbScene: NSObject, ObservableObject, SCNSceneRendererDelegate {
     }
 
     func show(_ headphones: Headphones?) {
-        guard shown != headphones else { return }
-        shown = headphones
-        Task { @MainActor [weak self] in
+        guard shown != .some(headphones) else { return }
+        let first = shown == nil
+        shown = .some(headphones)
+        loading?.cancel()
+        loading = Task { @MainActor [weak self] in
             // Half of the frames load at once. The rest arrives while they already turn.
             let url = headphones?.turntable
             var turntable: Turntable?
             if let url, let sheet = await Turntable.load(url, frames: 180) { turntable = Turntable(sheet) }
-            guard let self, self.shown == headphones else { return }
-            self.lock.withLock { self.turntable = turntable }
-            self.place(turntable?.node ?? headphones.map(Self.card) ?? Self.person(), arriving: true)
+            guard !Task.isCancelled else { return }
+            self?.lock.withLock { self?.turntable = turntable }
+            self?.place(turntable?.node ?? headphones.map(Self.card) ?? Self.person(), arriving: !first || headphones != nil)
             if let url, let turntable, let full = await Turntable.load(url, frames: 360) {
-                self.lock.withLock { turntable.sheet = full }
+                self?.lock.withLock { turntable.sheet = full }
             }
         }
     }
+
+    deinit { loading?.cancel() }
 
     // The new object spins into the center as the previous one shrinks away.
     private func place(_ node: SCNNode, arriving: Bool) {
@@ -306,7 +320,8 @@ final class OrbScene: NSObject, ObservableObject, SCNSceneRendererDelegate {
         let images: [NSImage] = switch headphones.picture {
         case .pair(let left, let right): [left, right]
         case .large(let image), .small(let image): [image]
-        case nil: [NSImage(systemSymbolName: headphones.symbol, accessibilityDescription: nil)].compactMap { $0 }
+        case nil: [NSImage(systemSymbolName: headphones.symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 160, weight: .regular).applying(.init(paletteColors: [.systemGray])))].compactMap { $0 }
         }
         let node = SCNNode()
         for (index, image) in images.enumerated() {
@@ -337,13 +352,14 @@ final class OrbScene: NSObject, ObservableObject, SCNSceneRendererDelegate {
 // Every frame of the turntable side by side in one texture. Choosing a frame
 // by its angle lets the headphones follow the scene and the pointer.
 private final class Turntable {
-    struct Sheet { let image: CGImage, frames: Int }
+    // Kept only as a texture, so the frames take memory once.
+    struct Sheet { let image: MTLTexture, frames, rows: Int }
     private static let columns = 20
 
     let node: SCNNode
     var sheet: Sheet
     private let material = SCNMaterial()
-    private var drawn: CGImage?
+    private var drawn: MTLTexture?
 
     init(_ sheet: Sheet) {
         self.sheet = sheet
@@ -361,9 +377,9 @@ private final class Turntable {
         if drawn !== sheet.image { drawn = sheet.image; material.diffuse.contents = sheet.image }
         let part = angle / (2 * .pi)
         let index = Int((part - part.rounded(.down)) * Float(sheet.frames)) % sheet.frames
-        let side = 1 / CGFloat(Self.columns)
-        material.diffuse.contentsTransform = SCNMatrix4Translate(SCNMatrix4MakeScale(side, side, 1),
-            CGFloat(index % Self.columns) * side, CGFloat(index / Self.columns) * side, 0)
+        let width = 1 / CGFloat(Self.columns), height = 1 / CGFloat(sheet.rows)
+        material.diffuse.contentsTransform = SCNMatrix4Translate(SCNMatrix4MakeScale(width, height, 1),
+            CGFloat(index % Self.columns) * width, CGFloat(index / Self.columns) * height, 0)
     }
 
     // Decodes away from the main thread.
@@ -373,16 +389,22 @@ private final class Turntable {
         generator.requestedTimeToleranceAfter = .zero
         guard let duration = try? await generator.asset.load(.duration).seconds, duration > 0 else { return nil }
         let times = (0..<frames).map { CMTime(seconds: duration * (Double($0) + 0.5) / Double(frames), preferredTimescale: 6000) }
+        let rows = (frames + columns - 1) / columns
         var canvas: CGContext?
         for await frame in generator.images(for: times) {
+            guard !Task.isCancelled else { return nil }
             guard let image = try? frame.image, let index = times.firstIndex(of: frame.requestedTime) else { continue }
             let size = min(image.width, 256)
             if canvas == nil {
-                canvas = CGContext(data: nil, width: size * columns, height: size * columns, bitsPerComponent: 8, bytesPerRow: 0,
+                canvas = CGContext(data: nil, width: size * columns, height: size * rows, bitsPerComponent: 8, bytesPerRow: 0,
                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
             }
-            canvas?.draw(image, in: CGRect(x: index % columns * size, y: (columns - 1 - index / columns) * size, width: size, height: size))
+            canvas?.draw(image, in: CGRect(x: index % columns * size, y: (rows - 1 - index / columns) * size, width: size, height: size))
         }
-        return canvas?.makeImage().map { Sheet(image: $0, frames: frames) }
+        guard let canvas, let pixels = canvas.data, let device = MTLCreateSystemDefaultDevice() else { return nil }
+        let format = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm_srgb, width: canvas.width, height: canvas.height, mipmapped: false)
+        guard let texture = device.makeTexture(descriptor: format) else { return nil }
+        texture.replace(region: MTLRegionMake2D(0, 0, canvas.width, canvas.height), mipmapLevel: 0, withBytes: pixels, bytesPerRow: canvas.bytesPerRow)
+        return Sheet(image: texture, frames: frames, rows: rows)
     }
 }
