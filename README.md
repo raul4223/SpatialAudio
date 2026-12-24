@@ -1,7 +1,7 @@
 <p align="center"><img src="Docs/Icon.png" width="136" alt="Ícone do SpatialAudio"></p>
 <h1 align="center">SpatialAudio</h1>
 <p align="center">Use o controle de Áudio Espacial dos AirPods com músicas e vídeos de outros apps do Mac.</p>
-<p align="center"><a href="https://github.com/raul4223/SpatialAudio/releases/latest"><b>Baixar DMG para Mac</b></a> · <a href="#como-usar">Como usar</a> · <a href="#desenvolvimento">Compilar e personalizar</a> · <a href="LICENSE">Licença MIT</a></p>
+<p align="center"><a href="https://github.com/raul4223/SpatialAudio/releases/latest"><b>Baixar DMG para Mac</b></a> · <a href="#como-usar">Como usar</a> · <a href="#desenvolvimento">Compilar e personalizar</a> · <a href="LICENSE">Licença Apache 2.0</a></p>
 
 <p align="center"><img src="Docs/Artwork.png" width="476" alt="Esfera de areia em 3D com ondas azuis nos temas claro e escuro"></p>
 
@@ -106,4 +106,4 @@ Veja [como publicar versões e configurar um canal para seu fork](Docs/Releases.
 
 ## Licença
 
-O projeto é distribuído sob a [licença MIT](LICENSE). Você pode usar, modificar e redistribuir o código mantendo o aviso de licença. O pacote inclui a licença do Sparkle e de suas dependências. Os símbolos do sistema são carregados pelo macOS. Projeto independente, sem vínculo com a Apple.
+O projeto é distribuído sob a [licença Apache 2.0](LICENSE). Você pode usar, modificar e redistribuir o código, desde que inclua uma cópia da licença, mantenha os avisos de autoria e indique os arquivos que alterou. As versões até a 0.8.3 foram publicadas sob a licença MIT. O pacote inclui a licença do Sparkle e de suas dependências. Os símbolos do sistema são carregados pelo macOS. Projeto independente, sem vínculo com a Apple.
