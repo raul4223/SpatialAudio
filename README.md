@@ -3,7 +3,7 @@
 <p align="center">Use o controle de Áudio Espacial dos AirPods com músicas e vídeos de outros apps do Mac.</p>
 <p align="center"><a href="https://github.com/raul4223/SpatialAudio/releases/latest"><b>Baixar DMG para Mac</b></a> · <a href="#como-usar">Como usar</a> · <a href="#desenvolvimento">Compilar e personalizar</a> · <a href="LICENSE">Licença MIT</a></p>
 
-<p align="center"><img src="Docs/Artwork.png" width="476" alt="Esfera e silhueta nos temas claro e escuro"></p>
+<p align="center"><img src="Docs/Artwork.png" width="476" alt="Esfera de areia em 3D com ondas azuis nos temas claro e escuro"></p>
 
 O SpatialAudio pode ficar na barra de menus, na Mesa ou nos dois lugares. Ele encaminha a saída estéreo de outros apps para o renderizador de mídia do macOS. Quando o sistema oferece **Transformar em Estéreo Espacial**, você escolhe o efeito no menu dos AirPods. O áudio continua estéreo na entrada do renderizador.
 
@@ -31,6 +31,8 @@ Para conferir o download, execute `shasum -a 256` seguido do caminho do arquivo 
 
 ## Como usar
 
+Na primeira abertura, uma introdução reconhece os fones e acompanha estes passos. Nenhum deles é obrigatório. Para rever, escolha **⋯ → Mostrar introdução**.
+
 1. Selecione os AirPods como saída de som do Mac.
 2. No painel, clique em **Ligar**. No widget compacto, use o botão circular de energia. Autorize a captura do áudio do sistema quando solicitado.
 3. Reproduza uma música ou vídeo. Abra o menu dos AirPods **do macOS** e procure **SpatialAudio**. Escolha **Fixo** ou **Cabeça Rastreada** se estiver disponível.
@@ -39,6 +41,8 @@ Para conferir o download, execute `shasum -a 256` seguido do caminho do arquivo 
 O indicador **Em reprodução** confirma a passagem do áudio. Confira o efeito no [menu dos AirPods](https://support.apple.com/pt-br/guide/airpods/dev00eb7e0a3/web). Se a saída estiver incompatível durante uma chamada, experimente selecionar o microfone do Mac no app da chamada.
 
 ### Exibição
+
+O painel mostra o modelo conectado girando em 3D dentro de uma esfera de areia. Os grãos e as ondas se movem com o som. A animação dos fones vem do próprio macOS, e os modelos sem ela aparecem com uma imagem do sistema. A esfera é carregada ao abrir o painel e descarregada ao fechar. Com **Reduzir Movimento** ativado no macOS, ela fica parada.
 
 <p align="center">
   <img src="Docs/Widget-off.png" width="144" alt="Widget desligado com esfera prateada">
@@ -83,13 +87,14 @@ Feche outra cópia do app antes de abrir o build local. O build padrão funciona
 
 | Arquivo | Função |
 | --- | --- |
-| `Sources/Panel.swift`, `Sources/Artwork.swift` | Painel SwiftUI, camadas da esfera e ondas que reagem ao áudio |
+| `Sources/Panel.swift`, `Sources/Artwork.swift` | Painel SwiftUI e arte do widget, com ondas que reagem ao áudio |
 | `Sources/Widget.swift`, `Sources/Display.swift` | Widget da Mesa, modos de exibição e início de sessão |
 | `Tests/Icon.swift`, `Resources/` | Geração do ícone em dez resoluções e imagens usadas pelo app |
 | `Sources/Audio.mm`, `Sources/ApplePlayback.hpp` | [Tap do Core Audio](https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps) e reprodução por AVSampleBufferAudioRenderer |
 | `Sources/Model.swift`, `Sources/Recovery.swift` | Estado do app, retomada automática e novas tentativas |
-| `Sources/Headphones.swift` | Fones compatíveis e imagem do modelo, lida do próprio macOS |
-| `Sources/Welcome.swift`, `Sources/Tour.swift`, `Sources/Orb.swift` | Introdução, etapas que avançam sozinhas e a esfera em 3D, também usada no painel |
+| `Sources/Headphones.swift` | Fones compatíveis, com imagem e animação do modelo lidas do próprio macOS |
+| `Sources/Welcome.swift`, `Sources/Tour.swift` | Introdução e etapas que avançam sozinhas |
+| `Sources/Orb.swift` | Esfera de areia em 3D do painel e da introdução, com SceneKit |
 | `Sources/Mark.swift` | Símbolo do app, usado no ícone e na barra de menus |
 | `Resources/en.strings` | Textos em inglês. O português fica no código |
 | `Sources/Priority.swift` | Regra que mantém o áudio multicanal nativo fora da captura |
